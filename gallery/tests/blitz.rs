@@ -129,11 +129,11 @@ fn tap_by(doc: &mut DioxusDocument, node: NodeId, id: BlitzPointerId) {
 }
 
 fn click(doc: &mut DioxusDocument, node: NodeId) {
-    tap_by(doc, node, BlitzPointerId::Mouse);
+    tap_by(doc, node, BlitzPointerId::MOUSE);
 }
 
 fn tap(doc: &mut DioxusDocument, node: NodeId) {
-    tap_by(doc, node, BlitzPointerId::Finger(1));
+    tap_by(doc, node, BlitzPointerId::finger(1));
 }
 
 fn key(doc: &mut DioxusDocument, key: Key) {
@@ -264,7 +264,7 @@ fn a_submenu_opens_beside_its_item() {
     let heading = find(&doc, ".unit-item", "Heading");
     let (hx, hy, hw, hh) = rect(&doc, heading);
     doc.handle_ui_event(UiEvent::PointerMove(pointer(
-        BlitzPointerId::Mouse,
+        BlitzPointerId::MOUSE,
         hx + hw / 2.0,
         hy + hh / 2.0,
         MouseEventButtons::None,
@@ -319,7 +319,9 @@ fn a_dialog_opens_centred_and_its_buttons_answer() {
 
 #[test]
 fn a_press_on_a_dialogs_scrim_cancels_it_and_the_wheel_there_scrolls_nothing() {
-    use blitz_traits::events::{BlitzWheelDelta, BlitzWheelEvent};
+    use blitz_traits::events::{
+        BlitzWheelDelta, BlitzWheelEvent, BlitzWheelPhase, BlitzWheelSource,
+    };
     let mut doc = page(1200, 800);
     let confirm = find(&doc, "button", "Confirm…");
     click(&mut doc, confirm);
@@ -329,13 +331,15 @@ fn a_press_on_a_dialogs_scrim_cancels_it_and_the_wheel_there_scrolls_nothing() {
     let before = doc.inner.borrow().viewport_scroll().y;
     let (x, y) = (100.0f32, 700.0f32);
     doc.handle_ui_event(UiEvent::PointerMove(pointer(
-        BlitzPointerId::Mouse,
+        BlitzPointerId::MOUSE,
         100.0,
         700.0,
         MouseEventButtons::None,
     )));
     doc.handle_ui_event(UiEvent::Wheel(BlitzWheelEvent {
         delta: BlitzWheelDelta::Pixels(0.0, -200.0),
+        phase: BlitzWheelPhase::Moved,
+        source: BlitzWheelSource::Unknown,
         coords: PointerCoords {
             page_x: x,
             page_y: y + before as f32,
@@ -483,7 +487,7 @@ fn a_tree_row_shows_its_count_and_opens_its_menu_on_a_right_click() {
     );
     let (x, y, w, h) = rect(&doc, journal);
     let (x, y) = (x + w / 2.0, y + h / 2.0);
-    let mut right = pointer(BlitzPointerId::Mouse, x, y, MouseEventButtons::Secondary);
+    let mut right = pointer(BlitzPointerId::MOUSE, x, y, MouseEventButtons::Secondary);
     right.button = MouseEventButton::Secondary;
     doc.handle_ui_event(UiEvent::PointerDown(right.clone()));
     doc.handle_ui_event(UiEvent::PointerUp(right));
@@ -537,7 +541,7 @@ fn a_menu_opens_at_its_first_row_after_one_that_was_scrolled() {
             (1, MouseEventButtons::Primary),
             (2, MouseEventButtons::None),
         ] {
-            let mut at = pointer(BlitzPointerId::Mouse, x, y, buttons);
+            let mut at = pointer(BlitzPointerId::MOUSE, x, y, buttons);
             at.coords.page_y += scrolled;
             doc.handle_ui_event(match step {
                 0 => UiEvent::PointerMove(at),
@@ -897,7 +901,7 @@ fn a_row_holds_a_field_at_its_right_and_is_a_fingers_height_at_touch_density() {
 
 /// A finger pressed at `(x, y)`, moved by `dy` in steps, and lifted.
 fn drag_by(doc: &mut DioxusDocument, x: f64, y: f64, dy: f64) {
-    let id = BlitzPointerId::Finger(1);
+    let id = BlitzPointerId::finger(1);
     doc.handle_ui_event(UiEvent::PointerDown(pointer(
         id,
         x,
@@ -1039,7 +1043,7 @@ fn a_toast_sits_above_the_keyboard() {
 fn hold(doc: &mut DioxusDocument, node: NodeId, ms: u64) -> bool {
     let (x, y, w, h) = rect(doc, node);
     let (x, y) = (x + w / 2.0, y + h / 2.0);
-    let id = BlitzPointerId::Finger(1);
+    let id = BlitzPointerId::finger(1);
     doc.handle_ui_event(UiEvent::PointerDown(pointer(
         id,
         x,
@@ -1107,7 +1111,7 @@ fn the_mouse_held_down_is_not_a_long_press() {
     let (x, y, w, h) = rect(&doc, area);
     let (x, y) = (x + w / 2.0, y + h / 2.0);
     doc.handle_ui_event(UiEvent::PointerDown(pointer(
-        BlitzPointerId::Mouse,
+        BlitzPointerId::MOUSE,
         x,
         y,
         MouseEventButtons::Primary,
@@ -1116,7 +1120,7 @@ fn the_mouse_held_down_is_not_a_long_press() {
     std::thread::sleep(std::time::Duration::from_millis(650));
     settle(&mut doc);
     doc.handle_ui_event(UiEvent::PointerUp(pointer(
-        BlitzPointerId::Mouse,
+        BlitzPointerId::MOUSE,
         x,
         y,
         MouseEventButtons::None,
@@ -1165,7 +1169,7 @@ fn an_action_sheet_rises_from_the_bottom_and_picks_or_cancels() {
         .unwrap()
         .unwrap();
     doc.handle_ui_event(UiEvent::PointerDown(pointer(
-        BlitzPointerId::Finger(1),
+        BlitzPointerId::finger(1),
         195.0,
         40.0,
         MouseEventButtons::Primary,
@@ -1750,7 +1754,7 @@ fn first(doc: &DioxusDocument, selector: &str) -> NodeId {
 /// A press at (`x`, `y`), a drag with the button held to (`x2`, `y2`), and
 /// the release there: the mouse's.
 fn drag(doc: &mut DioxusDocument, (x, y): (f64, f64), (x2, y2): (f64, f64)) {
-    let id = BlitzPointerId::Mouse;
+    let id = BlitzPointerId::MOUSE;
     doc.handle_ui_event(UiEvent::PointerMove(pointer(
         id,
         x,
@@ -1934,7 +1938,7 @@ fn chosen(doc: &DioxusDocument) -> String {
 
 /// A click at (`x`, `y`) with `mods` held: the mouse's.
 fn click_at(doc: &mut DioxusDocument, x: f64, y: f64, mods: Modifiers) {
-    let id = BlitzPointerId::Mouse;
+    let id = BlitzPointerId::MOUSE;
     let at = |buttons| {
         let mut p = pointer(id, x, y, buttons);
         p.mods = mods;
@@ -1955,7 +1959,7 @@ fn click_with(doc: &mut DioxusDocument, node: NodeId, mods: Modifiers) {
 fn right_click(doc: &mut DioxusDocument, node: NodeId) {
     let (x, y, w, h) = rect(doc, node);
     let (x, y) = (x + w / 2.0, y + h / 2.0);
-    let mut right = pointer(BlitzPointerId::Mouse, x, y, MouseEventButtons::Secondary);
+    let mut right = pointer(BlitzPointerId::MOUSE, x, y, MouseEventButtons::Secondary);
     right.button = MouseEventButton::Secondary;
     doc.handle_ui_event(UiEvent::PointerDown(right.clone()));
     doc.handle_ui_event(UiEvent::PointerUp(right));
@@ -2044,7 +2048,7 @@ fn the_arrows_move_through_a_grid_by_its_rows_and_return_opens_a_folder() {
     // that how many tiles a row holds.
     let (px, py, pw, ph) = rect(&doc, below);
     doc.handle_ui_event(UiEvent::PointerMove(pointer(
-        BlitzPointerId::Mouse,
+        BlitzPointerId::MOUSE,
         px + pw / 2.0,
         py + ph / 2.0,
         MouseEventButtons::None,
@@ -2366,7 +2370,7 @@ fn the_photo_viewer_goes_from_photo_to_photo_and_gives_the_keys_back() {
     rest(&mut doc);
     // A short slow one, held still before it lets go, springs back to the
     // photo it began on. (A short fast one is a flick, and goes on.)
-    let mouse = |x: f64, buttons| pointer(BlitzPointerId::Mouse, x, 400.0, buttons);
+    let mouse = |x: f64, buttons| pointer(BlitzPointerId::MOUSE, x, 400.0, buttons);
     doc.handle_ui_event(UiEvent::PointerMove(mouse(600.0, MouseEventButtons::None)));
     doc.handle_ui_event(UiEvent::PointerDown(mouse(
         600.0,
@@ -2503,7 +2507,9 @@ fn a_ring_shows_after_a_key_and_not_after_a_press() {
 /// page round it.
 #[test]
 fn the_wheel_over_a_scroll_box_scrolls_it_and_not_the_page() {
-    use blitz_traits::events::{BlitzWheelDelta, BlitzWheelEvent};
+    use blitz_traits::events::{
+        BlitzWheelDelta, BlitzWheelEvent, BlitzWheelPhase, BlitzWheelSource,
+    };
     let mut doc = page(1200, 800);
     let line = find(&doc, ".gallery-line", "Line 1");
     let (x, y, w, _) = rect(&doc, line);
@@ -2517,13 +2523,15 @@ fn the_wheel_over_a_scroll_box_scrolls_it_and_not_the_page() {
     let before = doc.inner.borrow().viewport_scroll().y;
     let (_, y, _, _) = rect(&doc, line);
     let (px, py) = (x + w / 2.0, y + 30.0);
-    let mut over = pointer(BlitzPointerId::Mouse, px, py, MouseEventButtons::None);
+    let mut over = pointer(BlitzPointerId::MOUSE, px, py, MouseEventButtons::None);
     over.coords.page_y += before as f32;
     doc.handle_ui_event(UiEvent::PointerMove(over));
     settle(&mut doc);
     let (px, py) = (px as f32, py as f32);
     doc.handle_ui_event(UiEvent::Wheel(BlitzWheelEvent {
         delta: BlitzWheelDelta::Pixels(0.0, -60.0),
+        phase: BlitzWheelPhase::Moved,
+        source: BlitzWheelSource::Unknown,
         coords: PointerCoords {
             page_x: px,
             page_y: py + before as f32,
@@ -2548,7 +2556,7 @@ fn the_wheel_over_a_scroll_box_scrolls_it_and_not_the_page() {
 
 /// A finger `n` going down, moving or lifting at (`x`, `y`).
 fn finger(doc: &mut DioxusDocument, n: u64, what: &str, x: f64, y: f64) {
-    let id = BlitzPointerId::Finger(n);
+    let id = BlitzPointerId::finger(n);
     let event = match what {
         "down" => UiEvent::PointerDown(pointer(id, x, y, MouseEventButtons::Primary)),
         "move" => UiEvent::PointerMove(pointer(id, x, y, MouseEventButtons::Primary)),
@@ -2689,19 +2697,23 @@ fn a_double_tap_zooms_in_to_the_point_and_out_again() {
 
 #[test]
 fn the_wheel_and_the_keys_zoom_and_move_the_photo() {
-    use blitz_traits::events::{BlitzWheelDelta, BlitzWheelEvent};
+    use blitz_traits::events::{
+        BlitzWheelDelta, BlitzWheelEvent, BlitzWheelPhase, BlitzWheelSource,
+    };
     let mut doc = page(1200, 800);
     open_photos(&mut doc);
     let wheel = |doc: &mut DioxusDocument, dy: f64, mods: Modifiers| {
         let (x, y) = (600.0f32, 400.0f32);
         doc.handle_ui_event(UiEvent::PointerMove(pointer(
-            BlitzPointerId::Mouse,
+            BlitzPointerId::MOUSE,
             600.0,
             400.0,
             MouseEventButtons::None,
         )));
         doc.handle_ui_event(UiEvent::Wheel(BlitzWheelEvent {
             delta: BlitzWheelDelta::Pixels(0.0, dy),
+            phase: BlitzWheelPhase::Moved,
+            source: BlitzWheelSource::Unknown,
             coords: PointerCoords {
                 page_x: x,
                 page_y: y,
@@ -2752,16 +2764,20 @@ fn the_wheel_and_the_keys_zoom_and_move_the_photo() {
 /// A wheel's turn of (`dx`, `dy`) over the middle of the window, as a
 /// trackpad's two fingers send it.
 fn wheel_at_middle(doc: &mut DioxusDocument, dx: f64, dy: f64) {
-    use blitz_traits::events::{BlitzWheelDelta, BlitzWheelEvent};
+    use blitz_traits::events::{
+        BlitzWheelDelta, BlitzWheelEvent, BlitzWheelPhase, BlitzWheelSource,
+    };
     let (x, y) = (600.0f32, 400.0f32);
     doc.handle_ui_event(UiEvent::PointerMove(pointer(
-        BlitzPointerId::Mouse,
+        BlitzPointerId::MOUSE,
         600.0,
         400.0,
         MouseEventButtons::None,
     )));
     doc.handle_ui_event(UiEvent::Wheel(BlitzWheelEvent {
         delta: BlitzWheelDelta::Pixels(dx, dy),
+        phase: BlitzWheelPhase::Moved,
+        source: BlitzWheelSource::Unknown,
         coords: PointerCoords {
             page_x: x,
             page_y: y,
@@ -2821,7 +2837,7 @@ fn drag_down(
     ms: u64,
     hold: u64,
 ) {
-    let mouse = |y: f64, buttons| pointer(BlitzPointerId::Mouse, x, y, buttons);
+    let mouse = |y: f64, buttons| pointer(BlitzPointerId::MOUSE, x, y, buttons);
     doc.handle_ui_event(UiEvent::PointerMove(mouse(y, MouseEventButtons::None)));
     doc.handle_ui_event(UiEvent::PointerDown(mouse(y, MouseEventButtons::Primary)));
     settle(doc);
@@ -2858,7 +2874,7 @@ fn dragging_a_photo_down_closes_the_viewer_and_a_short_drag_puts_it_back() {
     assert!(near(photo_frame(&doc), FITS), "{:?}", photo_frame(&doc));
     assert_eq!(viewer_count(&doc), "1 of 6", "and no other photo");
     // Held part way down: smaller, the black fading.
-    let mouse = |y: f64, buttons| pointer(BlitzPointerId::Mouse, 600.0, y, buttons);
+    let mouse = |y: f64, buttons| pointer(BlitzPointerId::MOUSE, 600.0, y, buttons);
     doc.handle_ui_event(UiEvent::PointerMove(mouse(300.0, MouseEventButtons::None)));
     doc.handle_ui_event(UiEvent::PointerDown(mouse(
         300.0,
@@ -2970,7 +2986,7 @@ fn the_arrows_cross_a_photo_grids_sections_in_their_column() {
     for i in [0, 1, 3] {
         let (_, (x, y, w, h)) = tiles[i];
         doc.handle_ui_event(UiEvent::PointerMove(pointer(
-            BlitzPointerId::Mouse,
+            BlitzPointerId::MOUSE,
             x + w / 2.0,
             y + h / 2.0,
             MouseEventButtons::None,
@@ -3105,7 +3121,7 @@ fn css(doc: &DioxusDocument, node: NodeId, property: &str) -> String {
 fn hover(doc: &mut DioxusDocument, node: NodeId) {
     let (x, y, w, h) = rect(doc, node);
     doc.handle_ui_event(UiEvent::PointerMove(pointer(
-        BlitzPointerId::Mouse,
+        BlitzPointerId::MOUSE,
         x + w / 2.0,
         y + h / 2.0,
         MouseEventButtons::None,

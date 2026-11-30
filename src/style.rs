@@ -442,13 +442,16 @@ pub const CSS: &str = r#"
 /* Back's word is a column that asks for its width and needs none, so the
    side's least is the chevron's; and it is shown whole or not at all: where
    it does not fit, the line breaks after an empty box before it, and the
-   word goes onto a second line that is cut off, leaving the chevron. */
+   word goes onto a second line that is cut off, leaving the chevron. The
+   empty box is a pixel wide: parley (0.13) takes no break after nothing
+   that has width, where a browser does. */
 .unit-button.unit-back { display: inline-grid; grid-template-columns: auto minmax(0, max-content);
                          color: var(--unit-accent); padding-left: 2px; min-width: var(--unit-control-height);
                          flex: 0 1 auto; }
 .unit-back-label { display: block; min-width: 0; height: 1.35em; line-height: 1.35; white-space: normal;
                    overflow: hidden; }
 .unit-back-label > span { display: inline-block; white-space: nowrap; vertical-align: top; }
+.unit-back-label > span:first-child { width: 1px; }
 .unit-tabbar { display: flex; background: var(--unit-surface); border-top: 1px solid var(--unit-separator); }
 .unit-tabbar-tabs { display: flex; flex: 1; min-width: 0; }
 .unit-tabbar-trailing { display: flex; align-items: center; flex: none; padding: 0 12px; }

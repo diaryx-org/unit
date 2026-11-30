@@ -26,7 +26,7 @@ publish = false
 [dependencies]
 # Only Dioxus itself: no renderer, so a web page and a Blitz window use the
 # crate as it is, and it builds in seconds.
-dioxus = { version = "0.8.0-alpha.3", default-features = false, features = [
+dioxus = { version = "0.8.0-alpha.4", default-features = false, features = [
     "macro",
     "html",
     "signals",
@@ -57,7 +57,7 @@ wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 
 [dev-dependencies]
-dioxus-ssr = "=0.8.0-alpha.3"
+dioxus-ssr = "=0.8.0-alpha.4"
 
 # Blitz from diaryx-org's fork, its `leaf` branch, at the version
 # dioxus-native pins (FORK.md there): its accessibility tree reads ARIA's
@@ -75,17 +75,17 @@ blitz-net = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 stylo_taffy = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 debug_timer = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 accesskit_xplat = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
-# Blitz's default renderer, vello-hybrid, which the gallery draws with: the
+# Blitz's default renderer, vello-gpu, which the gallery draws with: the
 # fork's patches make it draw emoji, backdrop-filter, color matrices and a
 # blur with one after it (FORK.md there).
-anyrender_vello_hybrid = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+anyrender_vello_gpu = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 glifo = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 vello_gpu = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 vello_gpu_shaders = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 # dioxus-native-dom, which turns Blitz's events into Dioxus's, from the same
 # fork: leaf's events (a file input's change and cancel) do not compile with
 # the published one, and its files() is the files chosen (PATCH.md there).
-dioxus-native-dom = { git = "https://github.com/diaryx-org/blitz", branch = "leaf", version = "0.8.0-alpha.3" }
+dioxus-native-dom = { git = "https://github.com/diaryx-org/blitz", branch = "leaf", version = "0.8.0-alpha.4" }
 
 [profile.dev]
 debug = "line-tables-only"

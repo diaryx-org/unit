@@ -28,7 +28,7 @@ with a velocity stretch and a droplet tail, on springs it drives itself;
 Liquid Glass melds glass shapes, refracting what is under them. Before
 another try, a reference to match frame by frame, then the motion first.
 
-**What is in place for it.** The renderer side stays: `vello-hybrid`
+**What is in place for it.** The renderer side stays: `vello-gpu`
 draws a blur followed by color matrices, and an SVG `<filter>` named by
 `--blitz-filter` (`FORK.md` in diaryx-org/blitz). Glass that melds needs
 more: the merged shape as a backdrop's mask, which vello_gpu does not

@@ -266,7 +266,7 @@ fn rect(doc: &DioxusDocument, node: NodeId) -> (f64, f64, f64, f64) {
 fn pointer(x: f64, y: f64, top: f64, buttons: MouseEventButtons) -> BlitzPointerEvent {
     let (x, y, top) = (x as f32, y as f32, top as f32);
     BlitzPointerEvent {
-        id: BlitzPointerId::Mouse,
+        id: BlitzPointerId::MOUSE,
         is_primary: true,
         coords: PointerCoords {
             page_x: x,

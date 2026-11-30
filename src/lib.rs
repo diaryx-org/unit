@@ -434,7 +434,7 @@ mod tests {
         assert_eq!(PRESSED.with(Cell::get), 1);
         let mut show = SHOW.with(|c| c.borrow().unwrap());
         dom.in_runtime(|| show.set(false));
-        dom.render_immediate(&mut dioxus_core::NoOpMutations);
+        dom.render_immediate(&mut dioxus::dioxus_vdom::NoOpMutations);
         dom.in_runtime(|| {
             assert_eq!(unit.focused(), None, "gone, and the keys with it");
             assert!(!unit.key(&enter, Default::default()));

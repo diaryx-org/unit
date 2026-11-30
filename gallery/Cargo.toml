@@ -21,27 +21,27 @@ web = ["dep:dioxus-web"]
 [dependencies]
 # On a Mac, the accent the user chose (`Accent::System`).
 unit = { path = "..", features = ["apple"] }
-dioxus = { version = "0.8.0-alpha.3", default-features = false, features = [
+dioxus = { version = "0.8.0-alpha.4", default-features = false, features = [
     "macro",
     "html",
     "signals",
     "hooks",
 ] }
-# Blitz on wgpu with its default renderer, vello-hybrid, and the
-# accessibility tree: the versions dioxus-native 0.8.0-alpha.3 pins, Blitz and
+# Blitz on wgpu with its default renderer, vello-gpu, and the
+# accessibility tree: the versions dioxus-native 0.8.0-alpha.4 pins, Blitz and
 # the renderer patched from the fork (the root manifest's [patch]).
-dioxus-native = { version = "0.8.0-alpha.3", optional = true, default-features = false, features = [
-    "net", "svg", "system-fonts", "vello-hybrid", "accessibility",
+dioxus-native = { version = "0.8.0-alpha.4", optional = true, default-features = false, features = [
+    "net", "svg", "system-fonts", "vello-gpu", "accessibility",
     # The system's picker for a file input (unit's FileButton).
     "file-dialog",
 ] }
-dioxus-web = { version = "=0.8.0-alpha.3", optional = true }
+dioxus-web = { version = "=0.8.0-alpha.4", optional = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 # A page built and laid out with no window, and its accessibility tree.
-dioxus-core = "=0.8.0-alpha.3"
-blitz-dom = { version = "=0.3.0-beta.4", default-features = false, features = ["accessibility", "system-fonts"] }
-blitz-traits = "=0.3.0-beta.4"
+dioxus-core = "=0.8.0-alpha.4"
+blitz-dom = { version = "=0.3.0-beta.6", default-features = false, features = ["accessibility", "system-fonts"] }
+blitz-traits = "=0.3.0-beta.6"
 accesskit = "0.25"
 atomic_refcell = "0.1"
 keyboard-types = "0.8"
