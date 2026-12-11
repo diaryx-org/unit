@@ -19,14 +19,23 @@ if [ "$want" != "$have" ]; then
   exit 1
 fi
 
+wasm=$root/target/wasm32-unknown-unknown/release/unit-gallery.wasm
+rm -rf "$out"
+mkdir -p "$out/blitz"
+
+# The page a browser lays out and draws (`web`).
 cargo build --manifest-path "$root/Cargo.toml" -p unit-gallery --release \
   --target wasm32-unknown-unknown --no-default-features --features web
-
-rm -rf "$out"
-mkdir -p "$out"
-wasm-bindgen --target web --no-typescript --out-dir "$out" \
-  "$root/target/wasm32-unknown-unknown/release/unit-gallery.wasm"
+wasm-bindgen --target web --no-typescript --out-dir "$out" "$wasm"
 cp "$root/gallery/web/index.html" "$out/"
+
+# The same page laid out and drawn by Blitz into a canvas (`native`, for
+# wasm32), under blitz/: what a window shows, glass and all. The two builds
+# write the one file, so each is bound before the next is built.
+cargo build --manifest-path "$root/Cargo.toml" -p unit-gallery --release \
+  --target wasm32-unknown-unknown
+wasm-bindgen --target web --no-typescript --out-dir "$out/blitz" "$wasm"
+cp "$root/gallery/blitz/index.html" "$out/blitz/"
 # Pages runs Jekyll over a site unless told not to.
 touch "$out/.nojekyll"
 du -sh "$out"

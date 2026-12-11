@@ -15,7 +15,7 @@ publish = false
 
 [features]
 default = ["native"]
-native = ["dep:dioxus-native"]
+native = ["dep:dioxus-native", "dep:console_error_panic_hook"]
 web = ["dep:dioxus-web"]
 
 [dependencies]
@@ -31,9 +31,7 @@ dioxus = { version = "0.8.0-alpha.4", default-features = false, features = [
 # accessibility tree: the versions dioxus-native 0.8.0-alpha.4 pins, Blitz and
 # the renderer patched from the fork (the root manifest's [patch]).
 dioxus-native = { version = "0.8.0-alpha.4", optional = true, default-features = false, features = [
-    "net", "svg", "system-fonts", "vello-gpu", "accessibility",
-    # The system's picker for a file input (unit's FileButton).
-    "file-dialog",
+    "svg", "vello-gpu", "accessibility",
 ] }
 dioxus-web = { version = "=0.8.0-alpha.4", optional = true }
 
@@ -52,6 +50,16 @@ anyrender_vello_gpu = "0.12"
 blitz-paint = "=0.3.0-beta.6"
 image = { version = "0.25", default-features = false, features = ["png"] }
 
+# In a window: the system's fonts, pictures fetched, and the system's picker
+# for a file input (unit's FileButton). A browser's canvas (gallery/blitz) has
+# none of the three: its one font is compiled in.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+dioxus-native = { version = "0.8.0-alpha.4", optional = true, default-features = false, features = [
+    "net", "system-fonts", "file-dialog",
+] }
+
 # The page's address on the web, for a theme asked for in it (`?theme=soft`).
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys = "0.3"
+# A panic in the canvas build, in the browser's console.
+console_error_panic_hook = { version = "0.1", optional = true }

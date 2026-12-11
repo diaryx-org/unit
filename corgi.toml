@@ -13,7 +13,8 @@ glibc = "2.38"
 # edit to it.
 [extra-inputs]
 # The audit: its list of failures, and the page and the components it compares.
-unit-gallery = ["audit.baseline", "src/lib.rs", "../src/components/*.rs"]
+# And the face its canvas build compiles in (gallery/blitz).
+unit-gallery = ["audit.baseline", "src/lib.rs", "../src/components/*.rs", "blitz/*.ttf"]
 
 # fontconfig and what it is linked with (Blitz's text, through
 # yeslogic-fontconfig-sys), and OpenSSL (dioxus-native's `net`).
