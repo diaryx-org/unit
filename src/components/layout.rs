@@ -85,6 +85,30 @@ pub fn Card(title: Option<String>, #[props(default)] class: String, children: El
     }
 }
 
+/// A pane of glass over the page: a bar, a dock, a panel that floats on
+/// what scrolls under it. The page shows through, frosted by the theme's
+/// [`glass_filter`](crate::Shape::glass_filter) and tinted by its
+/// [`glass`](crate::Palette::glass), so what is on the pane stays legible;
+/// on Blitz the pane's rim bends the page as a bevel of glass would
+/// ([`glass_lens`](crate::Shape::glass_lens)). A `pill` is round at its
+/// ends. In a theme with no glass, and in a terminal, it is a surface.
+///
+/// The pane only draws: where it floats is the page's, by `class` or
+/// `style`. It shows what is painted before it, so it goes after the
+/// content it floats over, positioned above it.
+#[component]
+pub fn Glass(
+    #[props(default)] pill: bool,
+    #[props(default)] class: String,
+    #[props(default)] style: String,
+    children: Element,
+) -> Element {
+    let pill = if pill { " unit-glass-pill" } else { "" };
+    rsx! {
+        div { class: "unit-glass{pill} {class}", style: "{style}", {children} }
+    }
+}
+
 /// A rule between things.
 #[component]
 pub fn Divider() -> Element {

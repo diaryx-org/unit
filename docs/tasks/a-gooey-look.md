@@ -33,3 +33,8 @@ draws a blur followed by color matrices, and an SVG `<filter>` named by
 `--blitz-filter` (`FORK.md` in diaryx-org/blitz). Glass that melds needs
 more: the merged shape as a backdrop's mask, which vello_gpu does not
 draw.
+
+**Since, 2026-12-11.** One pane refracts: `Glass` is frosted by
+`backdrop-filter` and bent at its rim by the fork's `--blitz-glass`
+(`Shape::glass_lens`), and `gallery/examples/shot.rs` draws the gallery
+into a PNG to judge it by. Two panes still do not meld.
