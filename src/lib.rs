@@ -84,8 +84,8 @@ pub use components::collection::{Column, Sort, Table, TableRow, Tile, TileGrid};
 pub use components::file_button::FileButton;
 pub use components::hold::{Hold, LongPress, use_hold};
 pub use components::layout::{
-    Align, Axis, Badge, Callout, Card, Divider, EmptyState, Field, Heading, Progress, Spacer,
-    Stack, Text,
+    Align, Axis, Badge, Callout, Card, Divider, EmptyState, Field, Glass, Heading, Progress,
+    Spacer, Stack, Text,
 };
 pub use components::list::{Accessory, Row, Section};
 pub use components::menus::{Chips, Choice, ContextMenu, MenuButton, Select, left_top};
@@ -116,7 +116,7 @@ pub mod prelude {
         Accent, Accessory, ActionSheet, Align, Answer, Appearance, Axis, Badge, BarItem,
         Breadcrumbs, Button, Callout, Card, Checkbox, Chips, Choice, CodeField, Column,
         ContextMenu, Density, Dialog, Disclosure, Divider, EmptyState, Entry, Field, FileButton,
-        Heading, Icon, Ink, InputKind, Item, Keys, ListBox, LongPress, MenuButton, Modal,
+        Glass, Heading, Icon, Ink, InputKind, Item, Keys, ListBox, LongPress, MenuButton, Modal,
         MotionSetting, NavBar, Orientation, Photo, PhotoViewer, Pick, Placement, Pressable,
         Progress, RadioGroup, Row, ScrollBar, SearchField, Section, Segmented, Select, Selection,
         SheetAction, Slider, Sort, Spacer, Spot, Stack, Stepper, Swatch, SwatchAction, Swatches,

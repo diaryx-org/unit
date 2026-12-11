@@ -61,6 +61,13 @@ pub struct Palette {
     pub shadow: &'static str,
     /// The faint shadow that lifts a control or a card off what it is on.
     pub shadow_soft: &'static str,
+    /// The tint of a pane of glass ([`Glass`](crate::Glass)), over what
+    /// shows through it: translucent enough to see the page move under
+    /// it, frosted enough to read what is on it. A theme with no glass
+    /// gives its surface.
+    pub glass: &'static str,
+    /// The line round a pane of glass, where a theme edges what floats.
+    pub glass_edge: &'static str,
 }
 
 impl Palette {
@@ -86,6 +93,8 @@ impl Palette {
         selection: "#cfe0fb",
         shadow: "rgba(0, 0, 0, 0.16)",
         shadow_soft: "rgba(0, 0, 0, 0.07)",
+        glass: "rgba(255, 255, 255, 0.4)",
+        glass_edge: "rgba(255, 255, 255, 0.6)",
     };
 
     pub const DARK: Palette = Palette {
@@ -110,6 +119,8 @@ impl Palette {
         selection: "#2b4a7a",
         shadow: "rgba(0, 0, 0, 0.5)",
         shadow_soft: "rgba(0, 0, 0, 0.3)",
+        glass: "rgba(44, 44, 48, 0.45)",
+        glass_edge: "rgba(255, 255, 255, 0.14)",
     };
 
     /// [`Theme::soft`]'s light: Diaryx's warm paper and ink, its blue.
@@ -137,6 +148,8 @@ impl Palette {
         selection: "#d3e3f7",
         shadow: "rgba(40, 36, 28, 0.16)",
         shadow_soft: "rgba(40, 36, 28, 0.06)",
+        glass: "rgba(255, 252, 246, 0.4)",
+        glass_edge: "rgba(255, 255, 255, 0.6)",
     };
 
     /// [`Theme::soft`]'s dark: warm greys, never black, and a light blue
@@ -164,6 +177,8 @@ impl Palette {
         selection: "#28456b",
         shadow: "rgba(0, 0, 0, 0.55)",
         shadow_soft: "rgba(0, 0, 0, 0.25)",
+        glass: "rgba(48, 45, 42, 0.45)",
+        glass_edge: "rgba(255, 255, 255, 0.14)",
     };
 
     /// [`Theme::sharp`]'s light: white, black ink, and rules in between.
@@ -189,6 +204,8 @@ impl Palette {
         selection: "#dddddd",
         shadow: "rgba(0, 0, 0, 0)",
         shadow_soft: "rgba(0, 0, 0, 0)",
+        glass: "#ffffff",
+        glass_edge: "#111111",
     };
 
     /// [`Theme::sharp`]'s dark: the light turned over.
@@ -214,6 +231,8 @@ impl Palette {
         selection: "#3a3a3a",
         shadow: "rgba(0, 0, 0, 0)",
         shadow_soft: "rgba(0, 0, 0, 0)",
+        glass: "#0a0a0a",
+        glass_edge: "#f2f2f2",
     };
 
     /// This palette with the system's accent, focus ring and selection.
@@ -224,7 +243,7 @@ impl Palette {
         self
     }
 
-    fn entries(&self) -> [(&'static str, &'static str); 21] {
+    fn entries(&self) -> [(&'static str, &'static str); 23] {
         [
             ("bg", self.bg),
             ("surface", self.surface),
@@ -247,6 +266,8 @@ impl Palette {
             ("selection", self.selection),
             ("shadow", self.shadow),
             ("shadow-soft", self.shadow_soft),
+            ("glass", self.glass),
+            ("glass-edge", self.glass_edge),
         ]
     }
 }
@@ -382,6 +403,16 @@ pub struct Shape {
     pub focus_ring: f64,
     /// The weight of a heading, a card's title and a dialog's.
     pub heading_weight: u16,
+    /// What a pane of glass ([`Glass`](crate::Glass)) does to the page
+    /// under it, as CSS's `backdrop-filter`: a blur that frosts it and a
+    /// little more colour. `none` for a theme with no glass.
+    pub glass_filter: &'static str,
+    /// How a pane of glass bends the page at its rim, where the renderer
+    /// draws that (Blitz on vello-gpu, by `--blitz-glass`): how far the
+    /// rim displaces what is under it, how wide its bevel is, how bright
+    /// the light on it and how far its colours part. `none` for none. A
+    /// browser draws the filter alone.
+    pub glass_lens: &'static str,
 }
 
 impl Shape {
@@ -400,6 +431,8 @@ impl Shape {
         menu_inset: 5.0,
         focus_ring: 2.0,
         heading_weight: 700,
+        glass_filter: "blur(4px) saturate(1.4)",
+        glass_lens: "32px 14px 1 0.06",
     };
 
     /// [`Theme::soft`]'s: buttons and chips drawn by fill, not edge, but
@@ -418,6 +451,8 @@ impl Shape {
         menu_inset: 6.0,
         focus_ring: 3.0,
         heading_weight: 600,
+        glass_filter: "blur(4px) saturate(1.5)",
+        glass_lens: "36px 16px 1 0.06",
     };
 
     /// [`Theme::sharp`]'s: square, ruled edges everywhere, and nothing that
@@ -435,9 +470,11 @@ impl Shape {
         menu_inset: 0.0,
         focus_ring: 2.0,
         heading_weight: 800,
+        glass_filter: "none",
+        glass_lens: "none",
     };
 
-    fn entries(&self) -> [(&'static str, String); 12] {
+    fn entries(&self) -> [(&'static str, String); 14] {
         let px = |v: f64| format!("{v}px");
         [
             ("edge", px(self.edge)),
@@ -452,6 +489,8 @@ impl Shape {
             ("menu-inset", px(self.menu_inset)),
             ("focus-ring", px(self.focus_ring)),
             ("heading-weight", self.heading_weight.to_string()),
+            ("glass-filter", self.glass_filter.to_string()),
+            ("glass-lens", self.glass_lens.to_string()),
         ]
     }
 }
@@ -793,6 +832,10 @@ impl Theme {
         for shadow in ["control", "surface", "float", "raised"] {
             let _ = writeln!(s, "  --unit-{shadow}-shadow: none;");
         }
+        // Nor anything seen through: a pane of glass is a surface there.
+        s.push_str("  --unit-glass: var(--unit-surface);\n");
+        s.push_str("  --unit-glass-edge: var(--unit-border);\n");
+        s.push_str("  --unit-glass-filter: none;\n  --unit-glass-lens: none;\n");
         s.push_str("}\n");
         // Less motion, and a terminal's cells: nothing takes any time.
         let still = "  --unit-motion-quick: 0ms;\n  --unit-motion-enter: 0ms;\n  --unit-motion-exit: 0ms;\n";

@@ -261,6 +261,20 @@ html, body { margin: 0; }
 .gallery-said { color: var(--unit-dim); margin-top: 8px; }
 .gallery-own { width: 100px; height: 1px; padding: 0 10px; }
 .gallery-dot { width: 10px; height: 10px; border-radius: 5px; background: #b4541a; }
+/* A shelf that scrolls under panes of glass. */
+.gallery-scene { position: relative; height: 380px; overflow: hidden; border-radius: var(--unit-radius-large);
+                 background: var(--unit-bg); }
+.gallery-scene-page { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow-y: auto;
+                      box-sizing: border-box; padding: 64px 16px 90px; }
+.gallery-covers { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+.gallery-cover { width: 96px; height: 132px; border-radius: 4px 8px 8px 4px; }
+.gallery-glass-bar { position: absolute; left: 12px; right: 12px; top: 10px; padding: 4px 8px;
+                     display: flex; align-items: center; gap: 4px; }
+.gallery-glass-title { flex: 1; text-align: center; font-weight: 600; }
+.gallery-glass-dock { position: absolute; left: 50%; bottom: 14px; width: 300px; margin-left: -150px;
+                      padding: 6px; display: flex; justify-content: space-around; box-sizing: border-box; }
+.gallery-glass-pane { position: absolute; right: 16px; top: 84px; width: 210px; padding: 12px 14px;
+                      display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; }
 "#;
 
 #[component]
@@ -282,6 +296,7 @@ fn Page(
     let mut italic = use_signal(|| false);
     let mut spelling = use_signal(|| true);
     let mut wrap = use_signal(|| false);
+    let mut glassy = use_signal(|| true);
     let mut size = use_signal(|| Some(1usize));
     let mut view = use_signal(|| Some(0usize));
     let mut tone = use_signal(|| Some(1usize));
@@ -756,6 +771,44 @@ fn Page(
                         }
                         TreeRow { label: "Archive", selected: folder() == "Archive",
                                   onpress: move |_| folder.set("Archive".into()) }
+                    }
+                }
+                Card { title: "Glass", class: "gallery-wide",
+                    div { class: "gallery-scene",
+                        div { class: "gallery-scene-page",
+                            div { class: "gallery-covers",
+                                for (i, tone) in ["#b4432f", "#2f6f8f", "#e0a526", "#3d7a4a", "#6a4c93", "#1f2a44",
+                                                  "#d2691e", "#111111", "#c2185b", "#00897b", "#f4511e", "#5c6bc0"]
+                                    .into_iter().enumerate() {
+                                    div { key: "{i}", class: "gallery-cover", style: "background: {tone}" }
+                                }
+                            }
+                            for i in 0..4 {
+                                Text { key: "{i}",
+                                    "We rowed out past the buoy before anyone was awake. The water was glass,                                      and the far shore was still a grey line under the pines. Grandpa says the                                      pike come up at dawn. We saw nothing but our own wake, and a heron that                                      would not look at us." }
+                            }
+                        }
+                        Glass { pill: true, class: "gallery-glass-bar",
+                            Button { icon: paths::CHEVRON_LEFT, label: "Back", variant: Variant::Ghost, class: "unit-icon",
+                                     onpress: move |_| said.set("Back, on glass, pressed.".into()) }
+                            span { class: "gallery-glass-title", "The Lake" }
+                            Button { icon: paths::SHARE, label: "Share", variant: Variant::Ghost, class: "unit-icon",
+                                     onpress: move |_| said.set("Share, on glass, pressed.".into()) }
+                            Button { icon: paths::MORE, label: "More", variant: Variant::Ghost, class: "unit-icon",
+                                     onpress: move |_| said.set("More, on glass, pressed.".into()) }
+                        }
+                        Glass { class: "gallery-glass-pane",
+                            Heading { level: 3, "A pane" }
+                            Text { dim: true, "The shelf scrolls under it, frosted, and bends at its rim." }
+                            Switch { on: glassy(), onchange: move |v| glassy.set(v), "Wrap lines" }
+                        }
+                        Glass { pill: true, class: "gallery-glass-dock",
+                            for (name, d) in [("Bookmarks", paths::BOOKMARK), ("Shelf", paths::LIBRARY),
+                                              ("Search", paths::SEARCH), ("Settings", paths::GEAR)] {
+                                Button { key: "{name}", icon: d, label: name, variant: Variant::Ghost, class: "unit-icon",
+                                         onpress: move |_| said.set(format!("{name}, on glass, pressed.")) }
+                            }
+                        }
                     }
                 }
                 Card { title: "Files", class: "gallery-wide",

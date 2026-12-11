@@ -500,6 +500,15 @@ pub const CSS: &str = r#"
              padding: 14px 16px; background: var(--unit-surface);
              border: var(--unit-surface-edge) solid var(--unit-separator); border-radius: var(--unit-radius-large);
              box-shadow: var(--unit-surface-shadow); }
+/* A pane of glass: the page under it frosted by the backdrop filter, and bent
+   at the rim where the renderer draws that (Blitz, by --blitz-glass, which a
+   browser ignores). */
+.unit-glass { background: var(--unit-glass);
+              border: var(--unit-float-edge) solid var(--unit-glass-edge); border-radius: var(--unit-radius-large);
+              box-shadow: var(--unit-float-shadow);
+              -webkit-backdrop-filter: var(--unit-glass-filter); backdrop-filter: var(--unit-glass-filter);
+              --blitz-glass: var(--unit-glass-lens); }
+.unit-glass-pill { border-radius: var(--unit-pill); }
 .unit-card-title { margin: 0 0 2px; font-family: var(--unit-heading-font); font-size: 1.08em; font-weight: 600; }
 .unit-divider { height: 1px; background: var(--unit-separator); margin: 4px 0; }
 .unit-form-row { display: flex; align-items: flex-start; gap: var(--unit-gap); }
