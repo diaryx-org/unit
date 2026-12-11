@@ -43,6 +43,14 @@ job
 > > runner
 > > > components = clippy
 > *
+> > # The gallery drawn by Blitz in a browser's canvas (gallery/blitz): the
+> > # window's build, for wasm32.
+> > id = canvas
+> > name = Canvas
+> > run = scripts/cargo.sh clippy -p unit-gallery --target wasm32-unknown-unknown -- -D warnings
+> > runner
+> > > components = clippy
+> *
 > > # The library's tests, and the gallery's: every component laid out by
 > > # Blitz with no window, pressed and tapped, its accessibility tree read.
 > > id = test
