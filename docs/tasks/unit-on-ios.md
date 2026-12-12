@@ -64,9 +64,20 @@ of 1: at 2 the canvas kept a scale of 1 and every press landed elsewhere).
   build has no `net`, and takes `data-uri` now.
 - A **bar** in a theme whose bars float (Glass) took the safe area inside
   itself, a pill twice its height: it stands clear of it instead.
+- On the phone itself a slider still stopped: a finger drifts off a rail a
+  few points tall, and Blitz sends its moves to whatever it is over, where
+  a browser keeps them for what it went down on. A slider now takes the
+  window's pointer once a press sets off along it, and Blitz lets a touch
+  that sets off across a `pan-y` element drag for its whole length.
+- The keyboard still did not come up there, though the hidden textarea took
+  the focus in Chromium: the request is now answered in the finger's
+  `touchend` rather than its `pointerup`. Unchecked on a phone as this is
+  written.
+- `UnitRoot` draws at the device's own density unless told
+  (`Density::detected`).
 - Open: the page is not drawn under a phone browser's own bars
-  (`viewport-fit`, and the safe area told to unit); a context menu was
-  seen drawn under a pane of glass on the phone, and not in Chromium.
+  (`viewport-fit`, and the safe area told to unit). (The menu seen under
+  a pane of glass was the gallery's own, declared before the pane.)
 
 **Done when.** The gallery runs on an iPhone and an iPad simulator, each
 component is used by touch and with VoiceOver, and what does not work has a

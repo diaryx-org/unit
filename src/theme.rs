@@ -826,6 +826,41 @@ pub enum Density {
 }
 
 impl Density {
+    /// What suits the device the page is on: [`Density::Touch`] where what
+    /// points at it is a finger, [`Density::Regular`] where it is a mouse or
+    /// a trackpad. In a browser (a page the browser draws, or one Blitz draws
+    /// in a canvas) that is the device's own answer, its `pointer: coarse`;
+    /// in a window it is the platform, a phone's and a tablet's being touch.
+    /// It is what [`UnitRoot`](crate::UnitRoot) draws at unless told, and
+    /// never [`Density::Cell`], which only a host that draws cells asks for.
+    pub fn detected() -> Density {
+        #[cfg(target_arch = "wasm32")]
+        {
+            use wasm_bindgen::JsCast;
+            let global = js_sys::global();
+            let coarse = js_sys::Reflect::get(&global, &"matchMedia".into())
+                .ok()
+                .and_then(|f| f.dyn_into::<js_sys::Function>().ok())
+                .and_then(|f| f.call1(&global, &"(pointer: coarse)".into()).ok())
+                .and_then(|query| js_sys::Reflect::get(&query, &"matches".into()).ok())
+                .and_then(|matches| matches.as_bool())
+                .unwrap_or(false);
+            if coarse {
+                Density::Touch
+            } else {
+                Density::Regular
+            }
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            if cfg!(any(target_os = "ios", target_os = "android")) {
+                Density::Touch
+            } else {
+                Density::Regular
+            }
+        }
+    }
+
     /// The root's `data-density`.
     pub fn attr(self) -> &'static str {
         match self {

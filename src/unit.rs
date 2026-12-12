@@ -539,7 +539,10 @@ pub fn UnitRoot(
     #[props(default)]
     keys: Keys,
     #[props(default)] appearance: Appearance,
-    #[props(default)] density: Density,
+    /// A pointer's sizes or a finger's: the device's own
+    /// ([`Density::detected`]) unless given.
+    #[props(default = Density::detected())]
+    density: Density,
     /// Where the accent comes from: the theme's, or the system's where unit
     /// can read one ([`Accent::System`]).
     #[props(default)]
