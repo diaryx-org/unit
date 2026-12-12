@@ -592,6 +592,11 @@ fn MenuLevel(
             onpointerdown: move |e: PointerEvent| {
                 e.prevent_default();
                 e.stop_propagation();
+                // Where a finger came down, for its lift to be a tap or not.
+                let at = e.client_coordinates();
+                unit.finger
+                    .clone()
+                    .set((e.pointer_type() == "touch").then_some((at.x, at.y)));
                 let mut l = unit.layer;
                 if let Some((m, _)) = l.write().menu.as_mut() {
                     m.press();
@@ -637,6 +642,9 @@ fn entry_view(unit: Unit, depth: usize, i: usize, entry: &Entry, lit: Option<usi
     };
     let release = move |e: PointerEvent| {
         e.stop_propagation();
+        if unit.strayed(&e) {
+            return;
+        }
         let mut l = unit.layer;
         let outcome = l
             .write()
@@ -738,6 +746,9 @@ fn palette_view(
         };
         let release = move |e: PointerEvent| {
             e.stop_propagation();
+            if unit.strayed(&e) {
+                return;
+            }
             let mut l = unit.layer;
             let outcome = l
                 .write()

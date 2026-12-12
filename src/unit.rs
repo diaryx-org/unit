@@ -113,6 +113,9 @@ pub struct Unit {
     pub(crate) timer: CopyValue<Option<crate::components::hold::Sleep>>,
     /// Whether the page moves, as its root says.
     pub(crate) motion: CopyValue<MotionSetting>,
+    /// Where the finger now on a menu came down, in the window: `None` for
+    /// a mouse, and for a finger that came down anywhere else.
+    pub(crate) finger: CopyValue<Option<(f64, f64)>>,
 }
 
 impl PartialEq for Unit {
@@ -139,6 +142,10 @@ pub fn use_unit() -> Unit {
     use_context::<Unit>()
 }
 
+/// How far a finger may drift between coming down on a menu's item and
+/// lifting, in CSS pixels, and still have tapped it.
+const FINGER_SLOP: f64 = 10.0;
+
 /// Make the page's [`Unit`] and give it to every component under this one,
 /// for a page that lays out its own root rather than using [`UnitRoot`]. It
 /// is what [`UnitRoot`] calls.
@@ -159,6 +166,7 @@ pub fn use_unit_provider(keys: Keys, activates: bool) -> Unit {
         edges: Signal::new((Insets::default(), 0.0)),
         timer: CopyValue::new(None),
         motion: CopyValue::new(MotionSetting::System),
+        finger: CopyValue::new(None),
     });
     unit.keys.clone().set(keys);
     unit.activates.clone().set(activates);
@@ -208,6 +216,21 @@ impl Unit {
     /// hands it keys ([`Keys::Host`]).
     pub fn set_clipboard(&self, clipboard: Rc<dyn Clipboard>) {
         self.clipboard.clone().set(Some(clipboard));
+    }
+
+    /// Whether `e` is a finger lifting somewhere other than where it came
+    /// down on a menu: it was scrolling the menu, or trying to, and picks
+    /// nothing. A mouse picks wherever it is let go, having been dragged
+    /// there from the menu's button.
+    pub(crate) fn strayed(&self, e: &PointerEvent) -> bool {
+        if e.pointer_type() != "touch" {
+            return false;
+        }
+        let at = e.client_coordinates();
+        match self.finger.clone().take() {
+            Some((x, y)) => (at.x - x).hypot(at.y - y) > FINGER_SLOP,
+            None => true,
+        }
     }
 
     /// Whether a menu or a dialog is open.

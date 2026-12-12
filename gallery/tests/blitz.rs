@@ -302,6 +302,61 @@ fn a_menu_button_opens_on_a_mouses_press_and_a_fingers_tap() {
     assert!(!menu_open(&doc), "nor does its drag");
 }
 
+/// A mouse let go on an item picks it, wherever it was pressed: it is
+/// dragged there from the menu's button. A finger picks only the item it
+/// came down on: one that has moved was scrolling the menu, or trying to.
+#[test]
+fn a_finger_that_moves_across_a_menu_picks_nothing() {
+    for finger in [true, false] {
+        let mut doc = page(1200, 800);
+        let edit = find(&doc, "button", "Edit");
+        if finger {
+            tap(&mut doc, edit)
+        } else {
+            click(&mut doc, edit)
+        }
+        assert!(menu_open(&doc));
+        let had = said(&doc);
+        let id = if finger {
+            BlitzPointerId::finger(1)
+        } else {
+            BlitzPointerId::MOUSE
+        };
+        let (x, y, w, h) = rect(&doc, find(&doc, ".unit-item", "Copy⌘C"));
+        let (x, y) = (x + w / 2.0, y + h / 2.0);
+        // Down on the item above, across to this one, and up.
+        doc.handle_ui_event(UiEvent::PointerDown(pointer(
+            id,
+            x,
+            y - h,
+            MouseEventButtons::Primary,
+        )));
+        settle(&mut doc);
+        for step in 1..=4 {
+            doc.handle_ui_event(UiEvent::PointerMove(pointer(
+                id,
+                x,
+                y - h + h * step as f64 / 4.0,
+                MouseEventButtons::Primary,
+            )));
+            settle(&mut doc);
+        }
+        doc.handle_ui_event(UiEvent::PointerUp(pointer(
+            id,
+            x,
+            y,
+            MouseEventButtons::None,
+        )));
+        settle(&mut doc);
+        if finger {
+            assert_eq!(said(&doc), had, "a finger's drag picks no item");
+            assert!(menu_open(&doc), "and leaves the menu open");
+        } else {
+            assert_eq!(said(&doc), "Menu item 2 chosen.");
+        }
+    }
+}
+
 #[test]
 fn a_press_outside_a_menu_closes_it_and_presses_nothing() {
     let mut doc = page(1200, 800);
