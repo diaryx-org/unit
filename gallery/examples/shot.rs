@@ -11,7 +11,8 @@
 //!
 //! It needs a GPU, as the window does. What moves stands still, as under
 //! test, unless something is pressed: `UNIT_SHOT_PRESS` names an element
-//! (`[aria-label="More"]`) to press first, or several (`a then b`), each
+//! (`[aria-label="More"]`, or `.unit-button ~ Toast` for the one that reads
+//! so) to press first, or several (`a then b`), each
 //! pressed once the last has settled, and the page is then drawn as it is
 //! `UNIT_SHOT_AFTER` seconds after the last (0.08, say: a change part-way),
 //! its motion running. With `UNIT_SHOT_HOLD` set the press is held, not let go.
@@ -68,6 +69,21 @@ fn Sized(window: Window) -> Element {
     }
 }
 
+/// The first element matching `spec`: a selector alone, or `selector ~ text` for the first
+/// such element reading that.
+fn find(doc: &blitz_dom::BaseDocument, spec: &str) -> blitz_traits::node_id::NodeId {
+    let (selector, text) = match spec.split_once(" ~ ") {
+        Some((selector, text)) => (selector, Some(text)),
+        None => (spec, None),
+    };
+    doc.query_selector_all(selector)
+        .ok()
+        .into_iter()
+        .flatten()
+        .find(|id| text.is_none_or(|text| doc.get_node(*id).unwrap().text_content().trim() == text))
+        .unwrap_or_else(|| panic!("nothing matches {spec}"))
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let out = args.next().expect("usage: shot <out.png> [selector]");
@@ -110,11 +126,7 @@ fn main() {
 
     if let Some(selector) = from {
         let mut inner = doc.inner.borrow_mut();
-        let node = inner
-            .query_selector(&selector)
-            .ok()
-            .flatten()
-            .unwrap_or_else(|| panic!("nothing matches {selector}"));
+        let node = find(&inner, &selector);
         let top = inner.get_client_bounding_rect(node).unwrap().y;
         inner.scroll_viewport_by(0.0, -(top - 12.0));
         drop(inner);
@@ -146,11 +158,7 @@ fn main() {
         let last = i + 1 == presses.len();
         let (x, y, scrolled) = {
             let inner = doc.inner.borrow();
-            let node = inner
-                .query_selector(press)
-                .ok()
-                .flatten()
-                .unwrap_or_else(|| panic!("nothing matches {press}"));
+            let node = find(&inner, press);
             let r = inner.get_client_bounding_rect(node).unwrap();
             (
                 (r.x + r.width / 2.0) as f32,

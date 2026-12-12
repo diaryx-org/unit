@@ -70,6 +70,11 @@ pub struct Palette {
     pub glass_edge: &'static str,
     /// A pane of glass under a finger or the pointer's button: lit.
     pub glass_lit: &'static str,
+    /// Glass that holds a page of its own to be read: a menu, a dialog, a
+    /// sheet. Thicker than [`glass`](Palette::glass), which a bar's few
+    /// glyphs can be read through, so that words on it are not lost among
+    /// the words under it.
+    pub glass_thick: &'static str,
 }
 
 impl Palette {
@@ -98,6 +103,19 @@ impl Palette {
         glass: "rgba(255, 255, 255, 0.4)",
         glass_edge: "rgba(255, 255, 255, 0.6)",
         glass_lit: "rgba(255, 255, 255, 0.85)",
+        glass_thick: "rgba(255, 255, 255, 0.72)",
+    };
+
+    /// [`Theme::glass`]'s by day: unit's own, with the inks that are read on
+    /// glass (the accent, a destructive action's red, secondary text) a
+    /// little deeper, since glass is never quite as light as the surface it
+    /// stands in for.
+    pub const GLASS_LIGHT: Palette = Palette {
+        accent: "#255fd0",
+        danger: "#c92f26",
+        dim: "#636368",
+        glass_thick: "rgba(255, 255, 255, 0.78)",
+        ..Palette::LIGHT
     };
 
     pub const DARK: Palette = Palette {
@@ -125,6 +143,7 @@ impl Palette {
         glass: "rgba(44, 44, 48, 0.45)",
         glass_edge: "rgba(255, 255, 255, 0.14)",
         glass_lit: "rgba(255, 255, 255, 0.4)",
+        glass_thick: "rgba(44, 44, 48, 0.74)",
     };
 
     /// [`Theme::soft`]'s light: Diaryx's warm paper and ink, its blue.
@@ -155,6 +174,7 @@ impl Palette {
         glass: "rgba(255, 252, 246, 0.4)",
         glass_edge: "rgba(255, 255, 255, 0.6)",
         glass_lit: "rgba(255, 255, 255, 0.85)",
+        glass_thick: "rgba(255, 252, 246, 0.72)",
     };
 
     /// [`Theme::soft`]'s dark: warm greys, never black, and a light blue
@@ -185,6 +205,7 @@ impl Palette {
         glass: "rgba(48, 45, 42, 0.45)",
         glass_edge: "rgba(255, 255, 255, 0.14)",
         glass_lit: "rgba(255, 255, 255, 0.4)",
+        glass_thick: "rgba(48, 45, 42, 0.74)",
     };
 
     /// [`Theme::sharp`]'s light: white, black ink, and rules in between.
@@ -213,6 +234,7 @@ impl Palette {
         glass: "#ffffff",
         glass_edge: "#111111",
         glass_lit: "#f0f0f0",
+        glass_thick: "#ffffff",
     };
 
     /// [`Theme::sharp`]'s dark: the light turned over.
@@ -241,6 +263,7 @@ impl Palette {
         glass: "#0a0a0a",
         glass_edge: "#f2f2f2",
         glass_lit: "#1e1e1e",
+        glass_thick: "#0a0a0a",
     };
 
     /// This palette with the system's accent, focus ring and selection.
@@ -251,7 +274,7 @@ impl Palette {
         self
     }
 
-    fn entries(&self) -> [(&'static str, &'static str); 24] {
+    fn entries(&self) -> [(&'static str, &'static str); 25] {
         [
             ("bg", self.bg),
             ("surface", self.surface),
@@ -277,6 +300,7 @@ impl Palette {
             ("glass", self.glass),
             ("glass-edge", self.glass_edge),
             ("glass-lit", self.glass_lit),
+            ("glass-thick", self.glass_thick),
         ]
     }
 }
@@ -427,6 +451,33 @@ pub struct Shape {
     /// `--blitz-glass-group`): a length, or `none` for panes that stay
     /// apart.
     pub glass_meld: &'static str,
+    /// The face of what floats over the page (a menu, a dialog, a sheet, a
+    /// toast): the theme's surface, `var(--unit-surface)`, or its thick
+    /// glass, `var(--unit-glass-thick)`.
+    pub float: &'static str,
+    /// The line round what floats, where the theme edges it.
+    pub float_line: &'static str,
+    /// What a float does to the page under it, as CSS's `backdrop-filter`:
+    /// `none`, or a frost heavier than a bar's.
+    pub float_filter: &'static str,
+    /// How a float and a bar bend the page at their rim, where the renderer
+    /// draws that: `none`, or the glass's, `var(--unit-glass-lens)`.
+    pub float_lens: &'static str,
+    /// A bar's face: the theme's surface, or its glass, `var(--unit-glass)`.
+    pub bar: &'static str,
+    /// What a bar does to the page under it: `none`, or the glass's,
+    /// `var(--unit-glass-filter)`.
+    pub bar_filter: &'static str,
+    /// How far a bar (a navigation bar, a tab bar) stands in from the edges
+    /// of what it is in, in pixels: 0 for a bar that runs edge to edge.
+    pub bar_inset: f64,
+    /// The rule between a bar and the page, in pixels: 0 for a bar that
+    /// floats over it.
+    pub bar_edge: f64,
+    /// A bar's corners, as CSS: `0px` for one that runs edge to edge.
+    pub bar_radius: &'static str,
+    /// The shadow under a bar: `none` for one that is ruled off.
+    pub bar_shadow: &'static str,
 }
 
 impl Shape {
@@ -448,6 +499,16 @@ impl Shape {
         glass_filter: "blur(2px) saturate(1.4)",
         glass_lens: "16px 7px 1 0.06",
         glass_meld: "8px",
+        float: "var(--unit-surface)",
+        float_line: "var(--unit-border)",
+        float_filter: "none",
+        float_lens: "none",
+        bar: "var(--unit-surface)",
+        bar_filter: "none",
+        bar_inset: 0.0,
+        bar_edge: 1.0,
+        bar_radius: "0px",
+        bar_shadow: "none",
     };
 
     /// [`Theme::soft`]'s: buttons and chips drawn by fill, not edge, but
@@ -469,6 +530,16 @@ impl Shape {
         glass_filter: "blur(2px) saturate(1.5)",
         glass_lens: "18px 8px 1 0.06",
         glass_meld: "10px",
+        float: "var(--unit-surface)",
+        float_line: "var(--unit-border)",
+        float_filter: "none",
+        float_lens: "none",
+        bar: "var(--unit-surface)",
+        bar_filter: "none",
+        bar_inset: 0.0,
+        bar_edge: 1.0,
+        bar_radius: "0px",
+        bar_shadow: "none",
     };
 
     /// [`Theme::sharp`]'s: square, ruled edges everywhere, and nothing that
@@ -489,9 +560,41 @@ impl Shape {
         glass_filter: "none",
         glass_lens: "none",
         glass_meld: "none",
+        float: "var(--unit-surface)",
+        float_line: "var(--unit-border)",
+        float_filter: "none",
+        float_lens: "none",
+        bar: "var(--unit-surface)",
+        bar_filter: "none",
+        bar_inset: 0.0,
+        bar_edge: 1.0,
+        bar_radius: "0px",
+        bar_shadow: "none",
     };
 
-    fn entries(&self) -> [(&'static str, String); 15] {
+    /// This shape with what floats, and its bars, made of the theme's glass:
+    /// menus, dialogs, sheets and toasts frosted panes the page shows
+    /// through, and a bar a pane that floats over the page, in from its
+    /// edges and round at its ends, rather than a strip ruled off from it.
+    /// Where the theme has no glass ([`Shape::SHARP`], a terminal's cells)
+    /// they are surfaces still.
+    pub const fn glassy(self) -> Shape {
+        Shape {
+            float: "var(--unit-glass-thick)",
+            float_line: "var(--unit-glass-edge)",
+            float_filter: "blur(8px) saturate(1.5)",
+            float_lens: "var(--unit-glass-lens)",
+            bar: "var(--unit-glass)",
+            bar_filter: "var(--unit-glass-filter)",
+            bar_inset: 8.0,
+            bar_edge: 0.0,
+            bar_radius: "var(--unit-pill)",
+            bar_shadow: "var(--unit-float-shadow)",
+            ..self
+        }
+    }
+
+    fn entries(&self) -> [(&'static str, String); 25] {
         let px = |v: f64| format!("{v}px");
         [
             ("edge", px(self.edge)),
@@ -509,6 +612,16 @@ impl Shape {
             ("glass-filter", self.glass_filter.to_string()),
             ("glass-lens", self.glass_lens.to_string()),
             ("glass-meld", self.glass_meld.to_string()),
+            ("float", self.float.to_string()),
+            ("float-line", self.float_line.to_string()),
+            ("float-filter", self.float_filter.to_string()),
+            ("float-lens", self.float_lens.to_string()),
+            ("bar", self.bar.to_string()),
+            ("bar-filter", self.bar_filter.to_string()),
+            ("bar-inset", px(self.bar_inset)),
+            ("bar-edge", px(self.bar_edge)),
+            ("bar-radius", self.bar_radius.to_string()),
+            ("bar-shadow", self.bar_shadow.to_string()),
         ]
     }
 }
@@ -539,6 +652,10 @@ pub struct Motion {
     pub ease_exit: &'static str,
     /// How large what appears starts, and what goes ends: 1 fades alone.
     pub grow: f64,
+    /// How large a menu starts, and ends, at the corner it opens from:
+    /// [`grow`](Motion::grow)'s size, or far smaller for one that pours out
+    /// of the control that opened it.
+    pub pour: f64,
     /// How far, in pixels, what rises from the bottom (a sheet, a toast)
     /// starts below where it ends.
     pub rise: f64,
@@ -557,6 +674,7 @@ impl Motion {
         ease: "cubic-bezier(0.2, 0, 0, 1)",
         ease_exit: "cubic-bezier(0.4, 0, 1, 1)",
         grow: 0.97,
+        pour: 0.97,
         rise: 12.0,
         travel: 300.0,
     };
@@ -570,6 +688,23 @@ impl Motion {
         ease: "linear(0, 0.13 3.6%, 0.44 9.2%, 0.73 15.4%, 0.92 22%, 1.02 29.3%, 1.045 35.8%, 1.04 42.7%, 1.016 53.5%, 0.999 67%, 1)",
         ease_exit: "cubic-bezier(0.4, 0, 1, 1)",
         grow: 0.94,
+        pour: 0.94,
+        rise: 24.0,
+        travel: 400.0,
+    };
+
+    /// [`Theme::glass`]'s: what appears comes on a spring measured from a
+    /// phone's own glass menus, frame by frame: at its size in a third of
+    /// its time, a twenty-fifth past it at half, and the rest of it
+    /// settling. A menu pours out from under a third of its size.
+    pub const GLASS: Motion = Motion {
+        quick: 120.0,
+        enter: 456.0,
+        exit: 180.0,
+        ease: "linear(0, 0.17 5.4%, 0.24 9%, 0.37 12.6%, 0.5 16.3%, 0.67 20%, 0.77 23.5%, 0.88 29%, 0.96 32.6%, 0.99 36%, 1.015 42%, 1.032 49%, 1.038 54%, 1.028 63.5%, 1.015 74%, 1.004 85%, 1)",
+        ease_exit: "cubic-bezier(0.4, 0, 1, 1)",
+        grow: 0.92,
+        pour: 0.3,
         rise: 24.0,
         travel: 400.0,
     };
@@ -582,6 +717,7 @@ impl Motion {
         ease: "linear",
         ease_exit: "linear",
         grow: 1.0,
+        pour: 1.0,
         rise: 0.0,
         travel: 160.0,
     };
@@ -600,12 +736,15 @@ impl Motion {
     /// The keyframes what appears and what goes are drawn by, with this
     /// motion's growing and rising written into them.
     fn keyframes(&self) -> String {
-        let (g, r) = (self.grow, self.rise);
+        let (g, r, p) = (self.grow, self.rise, self.pour);
         format!(
             "@keyframes unit-enter {{ from {{ opacity: 0; transform: scale({g}); }} to {{ opacity: 1; transform: scale(1); }} }}\n\
              @keyframes unit-rise {{ from {{ opacity: 0; transform: translateY({r}px); }} to {{ opacity: 1; transform: translateY(0px); }} }}\n\
              @keyframes unit-fade {{ from {{ opacity: 0; }} to {{ opacity: 1; }} }}\n\
+             @keyframes unit-dim {{ from {{ background-color: transparent; }} to {{ background-color: var(--unit-scrim); }} }}\n\
              @keyframes unit-leave {{ from {{ opacity: 1; transform: scale(1); }} to {{ opacity: 0; transform: scale({g}); }} }}\n\
+             @keyframes unit-pour {{ from {{ opacity: 0; transform: scale({p}); }} to {{ opacity: 1; transform: scale(1); }} }}\n\
+             @keyframes unit-draw-back {{ from {{ opacity: 1; transform: scale(1); }} to {{ opacity: 0; transform: scale({p}); }} }}\n\
              @keyframes unit-sink {{ from {{ opacity: 1; transform: translateY(0px); }} to {{ opacity: 0; transform: translateY({r}px); }} }}\n"
         )
     }
@@ -750,6 +889,31 @@ impl Theme {
         }
     }
 
+    /// Glass: unit's own colours and sizes, rounder, with what floats and
+    /// the bars made of glass ([`Shape::glassy`]) and appearing on a spring
+    /// ([`Motion::GLASS`]). What the page itself is made of, its cards, rows
+    /// and fields, is as solid as in unit's own.
+    pub fn glass() -> Theme {
+        Theme {
+            name: "Glass",
+            light: Palette::GLASS_LIGHT,
+            regular: Metrics::REGULAR.rounded(8.0, 14.0, 6.0),
+            touch: Metrics::TOUCH.rounded(12.0, 22.0, 10.0),
+            motion: Motion::GLASS,
+            ..Theme::default()
+        }
+        .with_glass()
+    }
+
+    /// This theme with what floats, and its bars, made of its glass
+    /// ([`Shape::glassy`]): Soft with glass is `Theme::soft().with_glass()`.
+    pub fn with_glass(self) -> Theme {
+        Theme {
+            shape: self.shape.clone().glassy(),
+            ..self
+        }
+    }
+
     /// Sharp: square corners, every edge ruled in ink, and no shadow but a
     /// flat offset under what floats.
     pub fn sharp() -> Theme {
@@ -793,7 +957,12 @@ impl Theme {
 
     /// Every theme unit ships, its own first: for a page that offers them.
     pub fn all() -> Vec<Theme> {
-        vec![Theme::default(), Theme::soft(), Theme::sharp()]
+        vec![
+            Theme::default(),
+            Theme::soft(),
+            Theme::sharp(),
+            Theme::glass(),
+        ]
     }
 
     /// The sizes of `density`.
@@ -856,6 +1025,10 @@ impl Theme {
         s.push_str("  --unit-glass-lit: var(--unit-control-hover);\n");
         s.push_str("  --unit-glass-filter: none;\n  --unit-glass-lens: none;\n");
         s.push_str("  --unit-glass-meld: none;\n");
+        // And a bar runs edge to edge, ruled off.
+        s.push_str("  --unit-bar-inset: 0px;\n  --unit-bar-edge: 1px;\n");
+        s.push_str("  --unit-glass-thick: var(--unit-surface);\n");
+        s.push_str("  --unit-float-filter: none;\n  --unit-bar-filter: none;\n");
         s.push_str("}\n");
         // Less motion, and a terminal's cells: nothing takes any time.
         let still = "  --unit-motion-quick: 0ms;\n  --unit-motion-enter: 0ms;\n  --unit-motion-exit: 0ms;\n";
@@ -907,7 +1080,7 @@ mod tests {
     fn every_shipped_theme_is_whole_and_named() {
         let all = Theme::all();
         let names: Vec<_> = all.iter().map(|t| t.name).collect();
-        assert_eq!(names, ["Unit", "Soft", "Sharp"]);
+        assert_eq!(names, ["Unit", "Soft", "Sharp", "Glass"]);
         let reference = Theme::default().css();
         let declared = |css: &str| -> Vec<String> {
             css.lines()

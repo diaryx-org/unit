@@ -30,9 +30,11 @@ pub const CSS: &str = r#"
 
 /* Menus: rows and separators the heights menu::Sizes says */
 .unit-menu { position: absolute; padding: 5px 0; font-size: 13px;
-             background: var(--unit-surface); color: var(--unit-text);
-             border: var(--unit-float-edge) solid var(--unit-border); border-radius: var(--unit-radius-large);
-             box-shadow: var(--unit-float-shadow); }
+             background: var(--unit-float); color: var(--unit-text);
+             border: var(--unit-float-edge) solid var(--unit-float-line); border-radius: var(--unit-radius-large);
+             box-shadow: var(--unit-float-shadow);
+             -webkit-backdrop-filter: var(--unit-float-filter); backdrop-filter: var(--unit-float-filter);
+             --blitz-glass: var(--unit-float-lens); }
 .unit-item { display: flex; height: 24px; line-height: 24px; margin: 0 var(--unit-menu-inset); padding: 0 8px 0 0;
              border-radius: var(--unit-radius-small); }
 .unit-item.hot { background: var(--unit-accent); color: var(--unit-accent-text); }
@@ -93,9 +95,11 @@ pub const CSS: &str = r#"
 /* A modal's content scrolls itself, and not on into the page when it ends. */
 .unit-modal { overscroll-behavior: contain; touch-action: pan-x pan-y; }
 .unit-dialog { width: 380px; max-width: 100%; padding: 16px 18px 14px; white-space: normal;
-               background: var(--unit-surface); color: var(--unit-text);
-               border: var(--unit-float-edge) solid var(--unit-border); border-radius: var(--unit-radius-large);
-               box-shadow: var(--unit-float-shadow); }
+               background: var(--unit-float); color: var(--unit-text);
+               border: var(--unit-float-edge) solid var(--unit-float-line); border-radius: var(--unit-radius-large);
+               box-shadow: var(--unit-float-shadow);
+               -webkit-backdrop-filter: var(--unit-float-filter); backdrop-filter: var(--unit-float-filter);
+             --blitz-glass: var(--unit-float-lens); }
 .unit-dialog-title { font-family: var(--unit-heading-font); font-weight: var(--unit-heading-weight); margin-bottom: 6px; }
 .unit-dialog-message { margin-bottom: 10px; }
 .unit-dialog .unit-input { margin: 4px 0 14px; }
@@ -119,9 +123,11 @@ pub const CSS: &str = r#"
 .unit-actions { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 480px;
                 white-space: normal; pointer-events: auto; }
 .unit-actions-group { display: flex; flex-direction: column; overflow: hidden;
-                      background: var(--unit-surface); border-radius: var(--unit-radius-large);
-                      border: var(--unit-float-edge) solid var(--unit-border);
-                      box-shadow: var(--unit-float-shadow); }
+                      background: var(--unit-float); border-radius: var(--unit-radius-large);
+                      border: var(--unit-float-edge) solid var(--unit-float-line);
+                      box-shadow: var(--unit-float-shadow);
+                      -webkit-backdrop-filter: var(--unit-float-filter); backdrop-filter: var(--unit-float-filter);
+             --blitz-glass: var(--unit-float-lens); }
 .unit-actions-head { padding: 12px 16px; text-align: center; color: var(--unit-dim);
                      font-size: 0.85em; border-bottom: 1px solid var(--unit-separator); }
 .unit-actions-title { font-weight: 700; }
@@ -133,9 +139,11 @@ pub const CSS: &str = r#"
 .unit-action.danger { color: var(--unit-danger); }
 .unit-action.off { color: var(--unit-dim); }
 .unit-action:hover, .unit-actions-cancel:hover { background: var(--unit-control-hover); }
-.unit-actions-cancel { font-weight: 700; background: var(--unit-surface);
-                       border: var(--unit-float-edge) solid var(--unit-border); border-radius: var(--unit-radius-large);
-                       box-shadow: var(--unit-float-shadow); }
+.unit-actions-cancel { font-weight: 700; background: var(--unit-float);
+                       border: var(--unit-float-edge) solid var(--unit-float-line); border-radius: var(--unit-radius-large);
+                       box-shadow: var(--unit-float-shadow);
+                       -webkit-backdrop-filter: var(--unit-float-filter); backdrop-filter: var(--unit-float-filter);
+             --blitz-glass: var(--unit-float-lens); }
 .unit-action.hot, .unit-actions-cancel.hot { background: var(--unit-accent); color: var(--unit-accent-text); }
 .unit-action.danger.hot { background: var(--unit-danger); color: var(--unit-accent-text); }
 .unit-root[data-density="cell"] .unit-actions-place { justify-content: flex-start; padding: 72px 20px 24px; }
@@ -150,9 +158,11 @@ pub const CSS: &str = r#"
                flex-direction: column; align-items: center; gap: 8px; }
 .unit-toast { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px;
               max-width: 90%; white-space: normal;
-              background: var(--unit-surface); color: var(--unit-text);
-              border: var(--unit-float-edge) solid var(--unit-border); border-radius: var(--unit-radius-large);
-              box-shadow: var(--unit-float-shadow); }
+              background: var(--unit-float); color: var(--unit-text);
+              border: var(--unit-float-edge) solid var(--unit-float-line); border-radius: var(--unit-radius-large);
+              box-shadow: var(--unit-float-shadow);
+              -webkit-backdrop-filter: var(--unit-float-filter); backdrop-filter: var(--unit-float-filter);
+             --blitz-glass: var(--unit-float-lens); }
 .unit-toast-message { flex: 1; }
 /* A toast's tone is its edge, drawn whether or not the theme draws edges. */
 .unit-toast.unit-success { border: 1px solid var(--unit-success); }
@@ -428,7 +438,12 @@ pub const CSS: &str = r#"
                           border-color: transparent; box-shadow: none; }
 
 /* Bars and a tree */
-.unit-navbar { background: var(--unit-surface); border-bottom: 1px solid var(--unit-separator); }
+/* A bar is a surface ruled off from the page, or, in a theme whose floats are
+   glass, a pane of it in from the page's edges. */
+.unit-navbar { background: var(--unit-bar); border-bottom: var(--unit-bar-edge) solid var(--unit-separator);
+               margin: var(--unit-bar-inset); border-radius: var(--unit-bar-radius); box-shadow: var(--unit-bar-shadow);
+               -webkit-backdrop-filter: var(--unit-bar-filter); backdrop-filter: var(--unit-bar-filter);
+               --blitz-glass: var(--unit-float-lens); }
 .unit-navbar-row { display: flex; align-items: center; min-height: 44px; }
 /* The sides share what the title leaves them, so a title between equal
    sides is centred; neither gives way below what it holds, so the title
@@ -452,7 +467,10 @@ pub const CSS: &str = r#"
                    overflow: hidden; }
 .unit-back-label > span { display: inline-block; white-space: nowrap; vertical-align: top; }
 .unit-back-label > span:first-child { width: 1px; }
-.unit-tabbar { display: flex; background: var(--unit-surface); border-top: 1px solid var(--unit-separator); }
+.unit-tabbar { display: flex; background: var(--unit-bar); border-top: var(--unit-bar-edge) solid var(--unit-separator);
+               margin: var(--unit-bar-inset); border-radius: var(--unit-bar-radius); box-shadow: var(--unit-bar-shadow);
+               -webkit-backdrop-filter: var(--unit-bar-filter); backdrop-filter: var(--unit-bar-filter);
+               --blitz-glass: var(--unit-float-lens); }
 .unit-tabbar-tabs { display: flex; flex: 1; min-width: 0; }
 .unit-tabbar-trailing { display: flex; align-items: center; flex: none; padding: 0 12px; }
 .unit-tabbar-item { display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -476,9 +494,11 @@ pub const CSS: &str = r#"
                     padding: 16px; background: var(--unit-scrim); }
 .unit-modal-place.unit-sheet-place { justify-content: flex-end; padding: 0; }
 .unit-modal { max-width: 100%; max-height: 100%; overflow: auto; padding: 14px 16px;
-              background: var(--unit-surface); color: var(--unit-text);
-              border: var(--unit-float-edge) solid var(--unit-border); border-radius: var(--unit-radius-large);
-              box-shadow: var(--unit-float-shadow); }
+              background: var(--unit-float); color: var(--unit-text);
+              border: var(--unit-float-edge) solid var(--unit-float-line); border-radius: var(--unit-radius-large);
+              box-shadow: var(--unit-float-shadow);
+              -webkit-backdrop-filter: var(--unit-float-filter); backdrop-filter: var(--unit-float-filter);
+             --blitz-glass: var(--unit-float-lens); }
 .unit-modal.unit-sheet { width: 100%; border-bottom-left-radius: 0; border-bottom-right-radius: 0;
                          padding-bottom: 28px; }
 .unit-modal-head { display: flex; align-items: center; justify-content: space-between;
@@ -668,15 +688,21 @@ pub const CSS: &str = r#"
 /* What appears grows into place from where it opened; a sheet and a toast
    rise. Each is always in the page and shown by its display, which starts
    its keyframes again each time it is shown. */
-.unit-menu { animation: unit-enter var(--unit-motion-enter) var(--unit-ease); transform-origin: top left; }
+.unit-menu { animation: unit-pour var(--unit-motion-enter) var(--unit-ease); transform-origin: top left; }
 .unit-dialog { animation: unit-enter var(--unit-motion-enter) var(--unit-ease); }
-.unit-backdrop.unit-scrim, .unit-modal-place { animation: unit-fade var(--unit-motion-enter) var(--unit-ease); }
-.unit-actions, .unit-toast, .unit-modal.unit-sheet { animation: unit-rise var(--unit-motion-enter) var(--unit-ease); }
+/* Nothing a float is in fades as a whole: a float of glass shows what is
+   under the nearest thing that does, and would show nothing behind it until
+   the fade ended. So a modal's place darkens, and an action sheet's groups
+   rise each for itself. */
+.unit-backdrop.unit-scrim { animation: unit-fade var(--unit-motion-enter) var(--unit-ease); }
+.unit-modal-place { animation: unit-dim var(--unit-motion-enter) var(--unit-ease); }
+.unit-actions-group, .unit-actions-cancel, .unit-toast, .unit-modal.unit-sheet {
+    animation: unit-rise var(--unit-motion-enter) var(--unit-ease); }
 .unit-modal { animation: unit-enter var(--unit-motion-enter) var(--unit-ease); }
 
 /* What goes: a menu just closed and a toast dismissed, drawn going until
    their motion ends, where no pointer reaches them. */
-.unit-menu.unit-leaving { animation: unit-leave var(--unit-motion-exit) var(--unit-ease-exit) forwards;
+.unit-menu.unit-leaving { animation: unit-draw-back var(--unit-motion-exit) var(--unit-ease-exit) forwards;
                           pointer-events: none; }
 .unit-toast.unit-leaving { animation: unit-sink var(--unit-motion-exit) var(--unit-ease-exit) forwards;
                            pointer-events: none; }
