@@ -65,7 +65,25 @@
       }, true);
     }
     if (window.visualViewport) visualViewport.addEventListener("resize", () => say("viewport"));
-    say(`coarse=${matchMedia("(pointer: coarse)").matches} touch=${"ontouchend" in window}`);
+    // Trials, for finding what keeps a keyboard down: `&css=plain` drops what
+    // this page adds to the canvas (`notouch`, `noselect` and `nocallout` one
+    // each), and `&area=show` draws winit's textarea.
+    const q = new URLSearchParams(location.search);
+    const off = {
+      plain: "touch-action:auto;-webkit-user-select:auto;user-select:auto;-webkit-touch-callout:default;",
+      notouch: "touch-action:auto;",
+      noselect: "-webkit-user-select:auto;user-select:auto;",
+      nocallout: "-webkit-touch-callout:default;",
+    }[q.get("css")] || "";
+    const trial = document.createElement("style");
+    trial.textContent =
+      (off ? `canvas{${off.replace(/;/g, " !important;")}}` : "") +
+      (q.get("area") === "show"
+        ? "textarea[data-winit-ime]{opacity:1 !important;width:160px !important;height:28px !important;" +
+          "color:#000 !important;background:#ff0 !important;caret-color:#000 !important;z-index:8;}"
+        : "");
+    document.head.append(trial);
+    say(`coarse=${matchMedia("(pointer: coarse)").matches} touch=${"ontouchend" in window} css=${q.get("css")} area=${q.get("area")}`);
   }
 
   const loading = document.getElementById("loading");
