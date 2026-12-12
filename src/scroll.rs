@@ -53,18 +53,46 @@ const PER_DOUBLING: f64 = 140.0;
 ///
 /// In Blitz's convention whatever the renderer: positive toward the top and
 /// the left. A browser's (the DOM's `deltaY`, which dioxus-web passes on as
-/// it is) runs the other way, and is turned round.
+/// it is) runs the other way, and is turned round: where the browser draws
+/// the page, not where Blitz draws it in a browser's canvas, whose wheel
+/// winit has turned round already.
 pub fn wheel_delta(delta: WheelDelta, page: f64) -> (f64, f64) {
     let (x, y) = match delta {
         WheelDelta::Pixels(v) => (v.x, v.y),
         WheelDelta::Lines(v) => (v.x * LINE, v.y * LINE),
         WheelDelta::Pages(v) => (v.x * page, v.y * page),
     };
-    if cfg!(target_arch = "wasm32") {
-        (-x, -y)
-    } else {
-        (x, y)
+    if browser_draws() { (-x, -y) } else { (x, y) }
+}
+
+/// Whether the browser itself lays out and draws the page (dioxus-web), so
+/// that an event carries the DOM's own numbers: unit's root is then an
+/// element of the browser's document. In a canvas Blitz draws, the document
+/// holds the canvas and nothing of unit's.
+#[cfg(target_arch = "wasm32")]
+fn browser_draws() -> bool {
+    use wasm_bindgen::JsCast;
+    thread_local! {
+        // Asked once it is wanted, which is after the root is drawn.
+        static DRAWS: std::cell::OnceCell<bool> = const { std::cell::OnceCell::new() };
     }
+    DRAWS.with(|draws| {
+        *draws.get_or_init(|| {
+            let document = js_sys::Reflect::get(&js_sys::global(), &"document".into()).ok();
+            document
+                .as_ref()
+                .and_then(|d| js_sys::Reflect::get(d, &"querySelector".into()).ok())
+                .and_then(|f| f.dyn_into::<js_sys::Function>().ok())
+                .zip(document.as_ref())
+                .and_then(|(find, d)| find.call1(d, &".unit-root".into()).ok())
+                .is_some_and(|found| found.is_object())
+        })
+    })
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn browser_draws() -> bool {
+    false
 }
 
 /// How much a wheel turned `dy` CSS pixels zooms in (or, negative, out): a

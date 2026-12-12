@@ -46,6 +46,9 @@ struct Opener {
     at: CopyValue<Option<(f64, f64)>>,
     /// A press opened the menu, and the click that ends it opens nothing.
     pressed: CopyValue<bool>,
+    /// The press under way is a finger's, which opens nothing until it
+    /// lifts where it came down: its tap's click opens the menu.
+    finger: CopyValue<bool>,
     /// The control's focus id, which the menu is read as opened by.
     owner: CopyValue<u64>,
 }
@@ -56,6 +59,7 @@ impl Opener {
             unit,
             at: CopyValue::new(None),
             pressed: CopyValue::new(false),
+            finger: CopyValue::new(false),
             owner: CopyValue::new(0),
         }
     }
@@ -160,6 +164,13 @@ pub fn MenuButton(
                 // `mousedown` a cancelled press never sends, and its keys
                 // reach the page from there.
                 opener.seen(&e);
+                // A finger may be setting off to scroll what the control is
+                // in, a toolbar say: the menu waits for its tap.
+                let finger = e.pointer_type() == "touch";
+                opener.finger.clone().set(finger);
+                if finger {
+                    return;
+                }
                 opener.pressed.clone().set(true);
                 opener.open(entries.clone(), height, top, false, onpick);
             },
@@ -175,7 +186,10 @@ pub fn MenuButton(
                 if std::mem::take(&mut *opener.pressed.clone().write()) || disabled {
                     return;
                 }
-                opener.open(entries2.clone(), height, top, true, onpick);
+                // Opened by a key, its first item is highlighted; by a tap,
+                // none is.
+                let key = !std::mem::take(&mut *opener.finger.clone().write());
+                opener.open(entries2.clone(), height, top, key, onpick);
             },
             if let Some(d) = icon {
                 Icon { d, ink: variant.ink(disabled) }

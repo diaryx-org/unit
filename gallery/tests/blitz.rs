@@ -239,6 +239,69 @@ fn a_menu_opens_under_its_button_inside_the_page_and_picks() {
     }
 }
 
+/// A mouse's press opens a menu button's menu, to be dragged down and let go
+/// on an item. A finger's press opens nothing: it may be setting off to
+/// scroll the toolbar the button is in, and the menu is its tap's.
+#[test]
+fn a_menu_button_opens_on_a_mouses_press_and_a_fingers_tap() {
+    let mut doc = page(1200, 800);
+    let edit = find(&doc, "button", "Edit");
+    let (x, y, w, h) = rect(&doc, edit);
+    let (x, y) = (x + w / 2.0, y + h / 2.0);
+    let down = |doc: &mut DioxusDocument, id| {
+        doc.handle_ui_event(UiEvent::PointerDown(pointer(
+            id,
+            x,
+            y,
+            MouseEventButtons::Primary,
+        )));
+        settle(doc);
+    };
+    let up = |doc: &mut DioxusDocument, id, y| {
+        doc.handle_ui_event(UiEvent::PointerUp(pointer(
+            id,
+            x,
+            y,
+            MouseEventButtons::None,
+        )));
+        settle(doc);
+    };
+    let finger = BlitzPointerId::finger(1);
+
+    // A finger's tap opens it, and not before it lifts.
+    down(&mut doc, finger);
+    assert!(!menu_open(&doc), "a finger's press opens nothing");
+    up(&mut doc, finger, y);
+    assert!(menu_open(&doc), "a finger's tap opens the menu");
+    key(&mut doc, Key::Named(NamedKey::Escape));
+    assert!(!menu_open(&doc));
+
+    // The mouse opens it as it goes down.
+    down(&mut doc, BlitzPointerId::MOUSE);
+    assert!(menu_open(&doc), "a mouse's press opens the menu");
+    up(&mut doc, BlitzPointerId::MOUSE, y);
+    assert!(
+        menu_open(&doc),
+        "and its release on the button leaves it open"
+    );
+    key(&mut doc, Key::Named(NamedKey::Escape));
+
+    // A finger that drags away opens nothing, down or lifted.
+    down(&mut doc, finger);
+    assert!(!menu_open(&doc));
+    for step in 1..=6 {
+        doc.handle_ui_event(UiEvent::PointerMove(pointer(
+            finger,
+            x,
+            y + step as f64 * 10.0,
+            MouseEventButtons::Primary,
+        )));
+        settle(&mut doc);
+    }
+    up(&mut doc, finger, y + 60.0);
+    assert!(!menu_open(&doc), "nor does its drag");
+}
+
 #[test]
 fn a_press_outside_a_menu_closes_it_and_presses_nothing() {
     let mut doc = page(1200, 800);
