@@ -75,9 +75,24 @@ of 1: at 2 the canvas kept a scale of 1 and every press landed elsewhere).
   written.
 - `UnitRoot` draws at the device's own density unless told
   (`Density::detected`).
-- Open: the page is not drawn under a phone browser's own bars
-  (`viewport-fit`, and the safe area told to unit). (The menu seen under
-  a pane of glass was the gallery's own, declared before the pane.)
+- The keyboard does come up there, answered at the `touchend`.
+- A box that scrolls itself lost its drag as the finger left it, and the
+  page scrolled instead: Blitz decides what a touch may pan where it began,
+  and the gallery's box keeps the window's pointer while it is dragged. Let
+  go while moving, its lines go on and spring back from an end
+  (`scroll::frames`, `scroll::now`, with the `Tracker` and `Glide` there
+  were).
+- Under a phone browser's own bars: a page in a Safari tab (iOS 26) is
+  given the window between the bars, 393 by 695 of a screen 393 by 852, and
+  no safe area; a canvas made taller is not drawn past it, nor is anything
+  the browser draws itself, laid in the page or fixed to the window. Safari
+  colors its bars from the page: the top from its background, the bottom
+  from what is fixed to its foot. So the page behind the canvas takes the
+  gallery's own background, by day and by night, as the gallery is shown.
+  Added to the Home Screen the page does reach the edges; the safe area
+  there is measured and told to unit, which is as yet only seen to draw
+  edge to edge, not checked piece by piece. (The menu seen under a pane of
+  glass was the gallery's own, declared before the pane.)
 
 **Done when.** The gallery runs on an iPhone and an iPad simulator, each
 component is used by touch and with VoiceOver, and what does not work has a

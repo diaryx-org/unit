@@ -3679,3 +3679,71 @@ fn a_finger_drags_a_slider_across_and_scrolls_the_page_down_it() {
     assert!(scrolled(&doc) > 0.0, "the page scrolled");
     assert_eq!(value(&doc, volume), now, "the thumb stayed");
 }
+
+/// The scrolling box's lines, thrown: a finger that drags them and lets go
+/// while moving leaves them going on, further than it dragged them; one that
+/// comes to rest first leaves them where they are.
+#[test]
+fn lines_thrown_go_on_and_lines_set_down_stay() {
+    let top = |doc: &DioxusDocument| -> f64 {
+        let lines = first(doc, ".gallery-scrolled > div");
+        let style = attr(doc, lines, "style").unwrap();
+        let at = style.split("top:").nth(1).unwrap();
+        at.trim()
+            .trim_end_matches(';')
+            .trim_end_matches("px")
+            .parse()
+            .unwrap()
+    };
+    let flick = |doc: &mut DioxusDocument, rest: u64| {
+        let (x, y, w, h) = rect(doc, first(doc, ".gallery-scrolled"));
+        let (x, y) = (x + w / 2.0, y + h - 20.0);
+        let id = BlitzPointerId::finger(1);
+        doc.handle_ui_event(UiEvent::PointerDown(pointer(
+            id,
+            x,
+            y,
+            MouseEventButtons::Primary,
+        )));
+        settle(doc);
+        for i in 1..=5 {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            let at = y - 12.0 * f64::from(i);
+            doc.handle_ui_event(UiEvent::PointerMove(pointer(
+                id,
+                x,
+                at,
+                MouseEventButtons::Primary,
+            )));
+            // Thrown, the moves and the letting go are heard as they come:
+            // laying the page out between them takes longer than the
+            // stretch a finger's speed is read over.
+            if rest > 0 {
+                settle(doc);
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(rest));
+        doc.handle_ui_event(UiEvent::PointerUp(pointer(
+            id,
+            x,
+            y - 60.0,
+            MouseEventButtons::None,
+        )));
+        settle(doc);
+    };
+
+    // Set down: sixty pixels dragged, sixty moved.
+    let mut doc = page(1200, 3000);
+    flick(&mut doc, 120);
+    assert_eq!(top(&doc), -60.0);
+
+    // Thrown: further.
+    let mut doc = page(1200, 3000);
+    flick(&mut doc, 0);
+    // They go on a frame at a time, on the page's timer.
+    for _ in 0..40 {
+        std::thread::sleep(std::time::Duration::from_millis(16));
+        settle(&mut doc);
+    }
+    assert!(top(&doc) < -100.0, "{}", top(&doc));
+}
