@@ -1112,25 +1112,28 @@ fn Scrolled() -> Element {
     let mut dragging = use_signal(|| None::<f64>);
     let s = scroll();
     let top = -s.y;
+    // The lines follow the pointer while it is held, wherever it goes.
+    let mut drag = move |e: PointerEvent| {
+        let Some(was) = *dragging.peek() else {
+            return;
+        };
+        if e.held_buttons().is_empty() {
+            dragging.set(None);
+            return;
+        }
+        let y = e.client_coordinates().y;
+        dragging.set(Some(y));
+        let mut s = scroll.write();
+        s.y -= y - was;
+        s.clamp();
+    };
+    let taking = if dragging().is_some() { "auto" } else { "none" };
     rsx! {
         div { class: "gallery-scrolled",
             // A finger here is the box's to scroll, not the page's.
             style: "position: relative; height: {HEIGHT}px; overflow: hidden; touch-action: none;",
             onpointerdown: move |e: PointerEvent| dragging.set(Some(e.client_coordinates().y)),
-            onpointermove: move |e: PointerEvent| {
-                let Some(was) = *dragging.peek() else {
-                    return;
-                };
-                if e.held_buttons().is_empty() {
-                    dragging.set(None);
-                    return;
-                }
-                let y = e.client_coordinates().y;
-                dragging.set(Some(y));
-                let mut s = scroll.write();
-                s.y -= y - was;
-                s.clamp();
-            },
+            onpointermove: move |e: PointerEvent| drag(e),
             onpointerup: move |_| dragging.set(None),
             onpointercancel: move |_| dragging.set(None),
             onwheel: move |e: WheelEvent| {
@@ -1152,6 +1155,15 @@ fn Scrolled() -> Element {
                     s.y = y;
                     s.clamp();
                 },
+            }
+            // While the lines are dragged, the window's pointer is the box's:
+            // a finger that leaves it goes on scrolling it.
+            div {
+                style: "position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 1000; touch-action: none; pointer-events: {taking};",
+                onpointermove: move |e: PointerEvent| drag(e),
+                onpointerup: move |_| dragging.set(None),
+                onpointercancel: move |_| dragging.set(None),
+                onpointerleave: move |_| dragging.set(None),
             }
         }
     }

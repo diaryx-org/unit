@@ -33,6 +33,41 @@
 <noscript>This gallery is compiled to WebAssembly, and needs JavaScript to start.</noscript>
 <script type="module">
   import init from "./unit-gallery.js";
+  // `?debug`: what the browser sends the page and where its focus is, written
+  // over the foot of the window, for a phone with no console to read: taps, the
+  // hidden textarea a keyboard is raised through (winit's), and the keyboard
+  // itself, by the visual viewport's height.
+  if (new URLSearchParams(location.search).has("debug")) {
+    const log = document.createElement("pre");
+    log.style.cssText = "position:fixed;left:0;right:0;bottom:0;margin:0;padding:4px 6px;z-index:9;" +
+      "font:10px/1.25 ui-monospace,monospace;color:#0f0;background:rgba(0,0,0,.78);pointer-events:none;" +
+      "white-space:pre-wrap;max-height:45%;overflow:hidden";
+    document.body.append(log);
+    const lines = [];
+    const start = performance.now();
+    const where = () => {
+      const a = document.activeElement;
+      const area = document.querySelector("textarea[data-winit-ime]");
+      return `focus=${a ? a.tagName : "-"}${a && a.hasAttribute("data-winit-ime") ? "*" : ""} area=${area ? "yes" : "no"}` +
+        ` vv=${Math.round(visualViewport ? visualViewport.height : 0)}/${innerHeight}`;
+    };
+    const say = (what) => {
+      lines.push(`${Math.round(performance.now() - start)} ${what} ${where()}`);
+      log.textContent = lines.slice(-16).join("\n");
+    };
+    for (const name of ["pointerdown", "pointerup", "pointercancel", "touchstart", "touchend", "touchcancel",
+                        "click", "focusin", "focusout"]) {
+      addEventListener(name, (e) => {
+        const t = e.target && e.target.tagName ? e.target.tagName : "?";
+        say(`${name}>${t}${e.pointerType ? ":" + e.pointerType : ""}${e.defaultPrevented ? " prevented" : ""}`);
+        // And once everything else has answered it.
+        if (name === "pointerup" || name === "touchend") setTimeout(() => say(` after ${name}`), 0);
+      }, true);
+    }
+    if (window.visualViewport) visualViewport.addEventListener("resize", () => say("viewport"));
+    say(`coarse=${matchMedia("(pointer: coarse)").matches} touch=${"ontouchend" in window}`);
+  }
+
   const loading = document.getElementById("loading");
   const instead = `<br><a href="../">The gallery drawn by the browser</a>`;
   // Blitz draws here through WebGL 2, and panics without it. A browser gives
