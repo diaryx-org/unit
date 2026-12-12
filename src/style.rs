@@ -91,7 +91,7 @@ pub const CSS: &str = r#"
                      padding: 16px; }
 .unit-root[data-density="cell"] .unit-dialog-place { justify-content: flex-start; }
 /* A finger on a scrim scrolls nothing under it. */
-.unit-backdrop, .unit-modal-place { touch-action: none; }
+.unit-backdrop, .unit-modal-place, .unit-menu { touch-action: none; }
 /* A modal's content scrolls itself, and not on into the page when it ends. */
 .unit-modal { overscroll-behavior: contain; touch-action: pan-x pan-y; }
 .unit-dialog { width: 380px; max-width: 100%; padding: 16px 18px 14px; white-space: normal;

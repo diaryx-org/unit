@@ -265,6 +265,25 @@ pub struct Level {
     /// its rows scroll in is drawn anew for each (`layer.rs`), so a level
     /// opens at its first row however far the last one was scrolled.
     pub opening: u64,
+    /// How far its rows are scrolled up: within [`Level::reach`], or past
+    /// either end by a rubber band's give while a finger pulls it there.
+    pub scroll: f64,
+}
+
+/// A finger further than this from where it came down on a menu, in CSS
+/// pixels, is scrolling it and chooses nothing.
+pub const SLOP: f64 = 10.0;
+
+/// A finger down on a level: where it came down and how far the level was
+/// scrolled then, whether it has gone far enough to scroll, and where it
+/// has been, for the speed it lets go at.
+#[derive(Clone, Debug, PartialEq)]
+struct Pull {
+    depth: usize,
+    y: f64,
+    from: f64,
+    moved: bool,
+    track: crate::scroll::Tracker,
 }
 
 /// The next level's [`Level::opening`].
@@ -284,7 +303,32 @@ impl Level {
             cell: 0,
             sizes: z,
             opening: OPENINGS.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            scroll: 0.0,
         }
+    }
+
+    /// How tall the box its rows are drawn in is: the level less its
+    /// padding, and where it is clipped its border.
+    pub fn view(&self) -> f64 {
+        let pad = 2.0 * self.sizes.pad;
+        match self.clip {
+            Some(h) => (h - pad - 2.0).max(0.0),
+            None => self.height() - pad,
+        }
+    }
+
+    /// How far its rows scroll: nothing where they fit.
+    pub fn reach(&self) -> f64 {
+        (self.height() - 2.0 * self.sizes.pad - self.view()).max(0.0)
+    }
+
+    /// Scroll just far enough that entry `i` is in view.
+    fn reveal(&mut self, i: usize) {
+        let z = self.sizes;
+        let top = self.entry_top(i) - z.pad;
+        let bottom = top + self.entries[i].height(z);
+        let s = self.scroll.clamp(0.0, self.reach());
+        self.scroll = s.max(bottom - self.view()).min(top);
     }
 
     /// Stand the level between `top` and `bottom`, the page's room for a
@@ -401,6 +445,11 @@ pub struct Menu {
     /// it opened: until then a release is the end of the press that opened
     /// it — a right-click's — and picks nothing.
     pub armed: bool,
+    /// The finger down on a level, if one is.
+    pull: Option<Pull>,
+    /// A level a finger let go of moving, or past an end: which, and how it
+    /// goes on ([`Menu::glide`]).
+    glide: Option<(usize, crate::scroll::Glide)>,
 }
 
 impl Menu {
@@ -444,6 +493,109 @@ impl Menu {
             clear,
             scrolled: false,
             armed: false,
+            pull: None,
+            glide: None,
+        }
+    }
+
+    /// A finger came down on level `depth`, at `y` in the window, at `now`
+    /// milliseconds: it holds the level where it is.
+    pub fn finger_down(&mut self, depth: usize, y: f64, now: f64) {
+        self.glide = None;
+        let Some(level) = self.levels.get(depth) else {
+            return;
+        };
+        let mut track = crate::scroll::Tracker::default();
+        track.push(now, y);
+        self.pull = Some(Pull {
+            depth,
+            y,
+            from: level.scroll,
+            moved: false,
+            track,
+        });
+    }
+
+    /// The finger moved to `y`. Once it has gone further than [`SLOP`] it
+    /// is scrolling: the level follows it, past either end as a phone's
+    /// list stretches (one whose rows all fit stretches too, and goes
+    /// nowhere), and nothing is highlighted or chosen. Whether it is.
+    pub fn finger_move(&mut self, y: f64, now: f64) -> bool {
+        let Some(pull) = self.pull.as_mut() else {
+            return false;
+        };
+        pull.track.push(now, y);
+        let dy = y - pull.y;
+        if !pull.moved && dy.abs() <= SLOP {
+            return false;
+        }
+        pull.moved = true;
+        let (depth, raw) = (pull.depth, pull.from - dy);
+        self.scrolled = true;
+        let last = self.levels.len() - 1;
+        if let Some(level) = self.levels.get_mut(depth) {
+            level.scroll = crate::scroll::rubber(raw, 0.0, level.reach(), level.view().max(1.0));
+            // The row it came down on is no longer pressed; a submenu's row
+            // stays lit while its menu is open.
+            if depth == last {
+                level.hot = None;
+            }
+        }
+        true
+    }
+
+    /// The finger lifted. Whether it was scrolling, and the level now goes
+    /// on by itself ([`Menu::glide`]): at the finger's speed, or back from
+    /// past an end.
+    pub fn finger_up(&mut self, now: f64) -> bool {
+        let Some(pull) = self.pull.take().filter(|p| p.moved) else {
+            return false;
+        };
+        let Some(level) = self.levels.get(pull.depth) else {
+            return false;
+        };
+        self.glide = Some((
+            pull.depth,
+            crate::scroll::Glide {
+                pos: level.scroll,
+                // The rows go up as the finger goes down.
+                vel: -pull.track.velocity(now),
+                min: 0.0,
+                max: level.reach(),
+            },
+        ));
+        true
+    }
+
+    /// Whether a finger is down on a level.
+    pub fn held(&self) -> bool {
+        self.pull.is_some()
+    }
+
+    /// Move the level a finger let go of on by `dt` milliseconds. Whether
+    /// it is still moving.
+    pub fn glide(&mut self, dt: f64) -> bool {
+        let Some((depth, mut g)) = self.glide else {
+            return false;
+        };
+        let moving = g.step(dt);
+        match self.levels.get_mut(depth) {
+            Some(level) => level.scroll = g.pos,
+            None => {
+                self.glide = None;
+                return false;
+            }
+        }
+        self.glide = moving.then_some((depth, g));
+        moving
+    }
+
+    /// A wheel over level `depth`, by `dy` CSS pixels: its rows scroll,
+    /// between their ends.
+    pub fn wheel(&mut self, depth: usize, dy: f64) {
+        self.glide = None;
+        if let Some(level) = self.levels.get_mut(depth) {
+            level.scroll = (level.scroll + dy).clamp(0.0, level.reach());
         }
     }
 
@@ -578,6 +730,9 @@ impl Menu {
                 let next = level.step(level.hot, down);
                 // Down a column of a palette and back up it.
                 level.light(next, level.cell);
+                if let Some(i) = next {
+                    level.reveal(i);
+                }
                 Outcome::Handled
             }
             Key::Named(ArrowRight) => {
@@ -693,6 +848,80 @@ mod tests {
             "past the rule and the heading"
         );
         assert_eq!(l.step(Some(4), true), Some(1), "round, past the heading");
+    }
+
+    /// A finger scrolls a menu as it scrolls a phone's list: not until it
+    /// has moved past the slop, then the rows follow it, past an end by a
+    /// rubber band's give, and let go they carry on or spring back. One
+    /// whose rows all fit stretches too. The row it came down on is lit
+    /// until it moves off.
+    #[test]
+    fn a_finger_scrolls_a_menu_and_stretches_it_past_its_ends() {
+        let many: Vec<Entry> = (0..30).map(|i| Item::new(i, "Row").into()).collect();
+        let z = Sizes::TOUCH;
+        let mut m = Menu::open_clear(
+            many.clone(),
+            (40.0, 300.0),
+            0.0,
+            (440.0, 956.0),
+            (62.0, 34.0),
+            z,
+        );
+        let reach = m.levels[0].reach();
+        assert!(reach > 100.0);
+        m.press();
+        m.hover(0, 3);
+        m.finger_down(0, 500.0, 0.0);
+        assert!(
+            !m.finger_move(492.0, 10.0),
+            "within the slop it is still a tap"
+        );
+        assert_eq!((m.levels[0].scroll, m.levels[0].hot), (0.0, Some(3)));
+        assert!(m.finger_move(440.0, 20.0));
+        assert_eq!((m.levels[0].scroll, m.levels[0].hot), (60.0, None));
+        assert_eq!(
+            m.release(0, 5),
+            Outcome::Handled,
+            "and its lift picks nothing"
+        );
+        // Pulled down past the top: less than the finger went.
+        m.finger_move(600.0, 400.0);
+        let over = m.levels[0].scroll;
+        assert!(over < 0.0 && over > -100.0, "{over}");
+        // Let go at rest there, it springs back to the top.
+        assert!(m.finger_up(600.0));
+        while m.glide(16.0) {}
+        assert!(m.levels[0].scroll.abs() < 0.5);
+        // Thrown, it carries on, and stops within its ends.
+        m.finger_down(0, 500.0, 1000.0);
+        m.finger_move(460.0, 1010.0);
+        m.finger_move(420.0, 1020.0);
+        assert!(m.finger_up(1021.0));
+        let let_go = m.levels[0].scroll;
+        while m.glide(16.0) {}
+        let rest = m.levels[0].scroll;
+        assert!(rest > let_go + 50.0 && rest <= reach, "{let_go} -> {rest}");
+        // The wheel stops at an end; a key brings the row it lights into view.
+        m.wheel(0, 1e6);
+        assert_eq!(m.levels[0].scroll, reach);
+        m.levels[0].hot = None;
+        m.key(
+            &Key::Named(dioxus::html::NamedKey::ArrowDown),
+            Modifiers::empty(),
+        );
+        assert_eq!((m.levels[0].hot, m.levels[0].scroll), (Some(0), 0.0));
+
+        // A menu whose rows all fit goes nowhere, and gives a little.
+        let few: Vec<Entry> = many.into_iter().take(4).collect();
+        let mut m = Menu::open_clear(few, (40.0, 300.0), 0.0, (440.0, 956.0), (62.0, 34.0), z);
+        assert_eq!(m.levels[0].reach(), 0.0);
+        m.finger_down(0, 400.0, 0.0);
+        m.finger_move(340.0, 300.0);
+        let over = m.levels[0].scroll;
+        assert!(over > 0.0 && over < 60.0, "{over}");
+        assert!(m.finger_up(400.0));
+        while m.glide(16.0) {}
+        assert!(m.levels[0].scroll.abs() < 0.5);
     }
 
     #[test]

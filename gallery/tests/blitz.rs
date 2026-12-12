@@ -302,6 +302,61 @@ fn a_menu_button_opens_on_a_mouses_press_and_a_fingers_tap() {
     assert!(!menu_open(&doc), "nor does its drag");
 }
 
+/// A mouse let go on an item picks it, wherever it was pressed: it is
+/// dragged there from the menu's button. A finger picks only the item it
+/// came down on: one that has moved was scrolling the menu, or trying to.
+#[test]
+fn a_finger_that_moves_across_a_menu_picks_nothing() {
+    for finger in [true, false] {
+        let mut doc = page(1200, 800);
+        let edit = find(&doc, "button", "Edit");
+        if finger {
+            tap(&mut doc, edit)
+        } else {
+            click(&mut doc, edit)
+        }
+        assert!(menu_open(&doc));
+        let had = said(&doc);
+        let id = if finger {
+            BlitzPointerId::finger(1)
+        } else {
+            BlitzPointerId::MOUSE
+        };
+        let (x, y, w, h) = rect(&doc, find(&doc, ".unit-item", "Copy⌘C"));
+        let (x, y) = (x + w / 2.0, y + h / 2.0);
+        // Down on the item above, across to this one, and up.
+        doc.handle_ui_event(UiEvent::PointerDown(pointer(
+            id,
+            x,
+            y - h,
+            MouseEventButtons::Primary,
+        )));
+        settle(&mut doc);
+        for step in 1..=4 {
+            doc.handle_ui_event(UiEvent::PointerMove(pointer(
+                id,
+                x,
+                y - h + h * step as f64 / 4.0,
+                MouseEventButtons::Primary,
+            )));
+            settle(&mut doc);
+        }
+        doc.handle_ui_event(UiEvent::PointerUp(pointer(
+            id,
+            x,
+            y,
+            MouseEventButtons::None,
+        )));
+        settle(&mut doc);
+        if finger {
+            assert_eq!(said(&doc), had, "a finger's drag picks no item");
+            assert!(menu_open(&doc), "and leaves the menu open");
+        } else {
+            assert_eq!(said(&doc), "Menu item 2 chosen.");
+        }
+    }
+}
+
 #[test]
 fn a_press_outside_a_menu_closes_it_and_presses_nothing() {
     let mut doc = page(1200, 800);
@@ -630,20 +685,54 @@ fn a_menu_opens_at_its_first_row_after_one_that_was_scrolled() {
     let ((_, my, _, mh), (_, ry, _, _)) = boxes(&doc);
     assert!(mh < 150.0, "as tall as the page has room for: {mh}");
     assert!(ry >= my, "its first row in it: {ry} in {my}");
-    let rows = doc
-        .inner
-        .borrow()
-        .query_selector(".unit-menu-rows")
-        .unwrap()
-        .unwrap();
-    doc.inner
-        .borrow_mut()
-        .scroll_by(rows, 0.0, 1e6, blitz_dom::ScrollBehavior::Instant);
-    settle(&mut doc);
-    let ((_, my, _, _), (_, ry, _, _)) = boxes(&doc);
-    assert!(
-        ry < my,
-        "scrolled, its first row is above it: {ry} over {my}"
+    // A finger drags its rows up, as far as it goes and no further, lights
+    // none of them as it passes, and scrolls nothing behind the menu.
+    let (mx, my, mw, mh) = boxes(&doc).0;
+    let before = doc.inner.borrow().viewport_scroll().y;
+    let first = ry;
+    {
+        let id = BlitzPointerId::finger(1);
+        let (x, y) = (mx + mw / 2.0, my + mh - 12.0);
+        for (i, dy) in [0.0, -20.0, -40.0, -60.0, -80.0].into_iter().enumerate() {
+            let mut at = pointer(id, x, y + dy, MouseEventButtons::Primary);
+            at.coords.page_y += scrolled;
+            doc.handle_ui_event(if i == 0 {
+                UiEvent::PointerDown(at)
+            } else {
+                UiEvent::PointerMove(at)
+            });
+            settle(&mut doc);
+        }
+        let ((_, my, _, _), (_, ry, _, _)) = boxes(&doc);
+        // Past its end by now, where it gives less than the finger asks.
+        let pulled = ry;
+        assert!(
+            pulled < first - 20.0 && pulled > first - 80.0,
+            "its rows follow the finger, and stretch past their end: {first} -> {pulled}"
+        );
+        assert!(ry < my, "its first row is above it: {ry} over {my}");
+        let lit = doc.inner.borrow().query_selector(".unit-item.hot").unwrap();
+        assert_eq!(lit, None, "a finger scrolling lights no row");
+        let mut at = pointer(id, x, y - 80.0, MouseEventButtons::None);
+        at.coords.page_y += scrolled;
+        doc.handle_ui_event(UiEvent::PointerUp(at));
+        settle(&mut doc);
+        assert!(menu_open(&doc), "and its lift chooses nothing");
+        // A frame at a time, on the page's timer.
+        for _ in 0..50 {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            settle(&mut doc);
+        }
+        let ry = boxes(&doc).1.1;
+        assert!(
+            ry > pulled && ry < first,
+            "let go, they spring back to their end: {pulled} -> {ry}"
+        );
+    }
+    assert_eq!(
+        doc.inner.borrow().viewport_scroll().y,
+        before,
+        "the page behind a menu stays where it is"
     );
     // A press outside it closes it, and one on its button opens it again.
     let menu = doc
