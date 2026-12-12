@@ -259,6 +259,9 @@ html, body { margin: 0; }
 .gallery-grid > .unit-card { width: 340px; max-width: 100%; }
 .gallery-grid > .unit-card.gallery-wide { width: 696px; }
 .gallery-said { color: var(--unit-dim); margin-top: 8px; }
+.gallery-last { position: fixed; top: 8px; left: 50%; width: 280px; margin-left: -140px; z-index: 50;
+                padding: 6px 14px; text-align: center; font-size: 0.85em; pointer-events: none;
+                white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gallery-own { width: 100px; height: 1px; padding: 0 10px; }
 .gallery-dot { width: 10px; height: 10px; border-radius: 5px; background: #b4541a; }
 /* A shelf that scrolls under panes of glass. */
@@ -586,6 +589,11 @@ fn Page(
             }
             Text { dim: true, "Every component, working. What the last one did:" }
             div { class: "gallery-said", role: "status", "{said}" }
+            // The same words where they can be seen from far down a long page, as a
+            // phone's is: over its top, once something has been done.
+            if said() != "Nothing yet." {
+                Glass { pill: true, class: "gallery-last", "{said}" }
+            }
 
             div { class: "gallery-grid",
                 Card { title: "Buttons",
@@ -704,7 +712,9 @@ fn Page(
                 }
                 Card { title: "Menus",
                     Stack { axis: Axis::Horizontal, wrap: true, align: Align::Center,
-                        MenuButton { entries: edit.clone(), onpick: pick, "Edit ▾" }
+                        // A drawn chevron, not a glyph a face may lack.
+                        MenuButton { entries: edit.clone(), onpick: pick,
+                            "Edit" Icon { d: paths::CHEVRON_DOWN, size: 14.0 } }
                         Select { label: "Font", choices: fonts.clone(), selected: font(),
                                  onpick: move |i| font.set(Some(i)) }
                     }

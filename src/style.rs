@@ -441,7 +441,9 @@ pub const CSS: &str = r#"
 /* A bar is a surface ruled off from the page, or, in a theme whose floats are
    glass, a pane of it in from the page's edges. */
 .unit-navbar { background: var(--unit-bar); border-bottom: var(--unit-bar-edge) solid var(--unit-separator);
-               margin: var(--unit-bar-inset); border-radius: var(--unit-bar-radius); box-shadow: var(--unit-bar-shadow);
+               padding-top: calc(var(--unit-safe-top) * var(--unit-bar-fills));
+               margin: var(--unit-bar-inset);
+               margin-top: calc(var(--unit-bar-inset) + var(--unit-safe-top) * (1 - var(--unit-bar-fills))); border-radius: var(--unit-bar-radius); box-shadow: var(--unit-bar-shadow);
                -webkit-backdrop-filter: var(--unit-bar-filter); backdrop-filter: var(--unit-bar-filter);
                --blitz-glass: var(--unit-float-lens); }
 .unit-navbar-row { display: flex; align-items: center; min-height: 44px; }
@@ -468,7 +470,9 @@ pub const CSS: &str = r#"
 .unit-back-label > span { display: inline-block; white-space: nowrap; vertical-align: top; }
 .unit-back-label > span:first-child { width: 1px; }
 .unit-tabbar { display: flex; background: var(--unit-bar); border-top: var(--unit-bar-edge) solid var(--unit-separator);
-               margin: var(--unit-bar-inset); border-radius: var(--unit-bar-radius); box-shadow: var(--unit-bar-shadow);
+               padding-bottom: calc(var(--unit-safe-bottom) * var(--unit-bar-fills));
+               margin: var(--unit-bar-inset);
+               margin-bottom: calc(var(--unit-bar-inset) + var(--unit-safe-bottom) * (1 - var(--unit-bar-fills))); border-radius: var(--unit-bar-radius); box-shadow: var(--unit-bar-shadow);
                -webkit-backdrop-filter: var(--unit-bar-filter); backdrop-filter: var(--unit-bar-filter);
                --blitz-glass: var(--unit-float-lens); }
 .unit-tabbar-tabs { display: flex; flex: 1; min-width: 0; }

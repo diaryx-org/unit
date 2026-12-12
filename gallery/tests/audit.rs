@@ -106,8 +106,8 @@ const MODES: [Mode; 6] = [
 /// An overlay opened by the button reading `button`, and whether the page
 /// is scrolled to that button first.
 const SCENES: [(&str, &str, bool); 11] = [
-    ("menu", "Edit ▾", false),
-    ("menu-scrolled", "Edit ▾", true),
+    ("menu", "Edit", false),
+    ("menu-scrolled", "Edit", true),
     ("prompt", "Prompt…", false),
     ("alert", "Confirm…", false),
     ("actions", "Actions…", false),

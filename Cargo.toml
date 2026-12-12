@@ -82,6 +82,10 @@ anyrender_vello_gpu = { git = "https://github.com/diaryx-org/blitz", branch = "l
 glifo = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 vello_gpu = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 vello_gpu_shaders = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+# winit's browser backend, for the gallery drawn by Blitz in a canvas: the
+# fork's has an input method, a hidden textarea, without which a phone raises
+# no keyboard for a field (its `patches/winit-web/PATCH.md`).
+winit-web = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 # dioxus-native-dom, which turns Blitz's events into Dioxus's, from the same
 # fork: leaf's events (a file input's change and cancel) do not compile with
 # the published one, and its files() is the files chosen (PATCH.md there).
