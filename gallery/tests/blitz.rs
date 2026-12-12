@@ -206,7 +206,7 @@ fn a_button_is_pressed_by_the_mouse_and_by_a_finger() {
 fn a_menu_opens_under_its_button_inside_the_page_and_picks() {
     for finger in [false, true] {
         let mut doc = page(1200, 800);
-        let edit = find(&doc, "button", "Edit ▾");
+        let edit = find(&doc, "button", "Edit");
         let (bx, by, _, bh) = rect(&doc, edit);
         if finger {
             tap(&mut doc, edit)
@@ -242,7 +242,7 @@ fn a_menu_opens_under_its_button_inside_the_page_and_picks() {
 #[test]
 fn a_press_outside_a_menu_closes_it_and_presses_nothing() {
     let mut doc = page(1200, 800);
-    let edit = find(&doc, "button", "Edit ▾");
+    let edit = find(&doc, "button", "Edit");
     click(&mut doc, edit);
     let primary = find(&doc, "button", "Primary");
     click(&mut doc, primary);
@@ -259,7 +259,7 @@ fn a_press_outside_a_menu_closes_it_and_presses_nothing() {
 #[test]
 fn a_submenu_opens_beside_its_item() {
     let mut doc = page(1200, 800);
-    let edit = find(&doc, "button", "Edit ▾");
+    let edit = find(&doc, "button", "Edit");
     click(&mut doc, edit);
     let heading = find(&doc, ".unit-item", "Heading");
     let (hx, hy, hw, hh) = rect(&doc, heading);
@@ -500,7 +500,7 @@ fn touch_density_draws_menu_rows_the_height_their_geometry_assumes() {
     let mut doc = page(390, 844);
     let touch = find(&doc, ".unit-segment", "Touch");
     tap(&mut doc, touch);
-    let edit = find(&doc, "button", "Edit ▾");
+    let edit = find(&doc, "button", "Edit");
     tap(&mut doc, edit);
     let cut = find(&doc, ".unit-item", "Cut⌘X");
     let (_, _, w, h) = rect(&doc, cut);
@@ -525,7 +525,7 @@ fn a_menu_opens_at_its_first_row_after_one_that_was_scrolled() {
     // gallery's own bar, which stays put — so that the menu has no room
     // above the button either.
     let mut doc = page(1200, 150);
-    let edit = find(&doc, "button", "Edit ▾");
+    let edit = find(&doc, "button", "Edit");
     let (_, y, _, _) = rect(&doc, edit);
     let to = blitz_dom::Point {
         x: 0.0,
@@ -821,7 +821,7 @@ fn an_icon_is_stroked_in_its_buttons_colour_and_the_button_named_by_its_label() 
 #[test]
 fn a_destructive_menu_item_is_drawn_in_the_danger_colour_with_its_icon() {
     let mut doc = page(1200, 800);
-    let edit = find(&doc, "button", "Edit ▾");
+    let edit = find(&doc, "button", "Edit");
     click(&mut doc, edit);
     let delete = labelled(&doc, ".unit-item", "Delete");
     assert!(class_of(&doc, delete).contains("danger"));
@@ -3438,7 +3438,7 @@ fn opacity(doc: &DioxusDocument, node: NodeId) -> f64 {
 #[test]
 fn a_menu_comes_and_goes_in_the_themes_motion() {
     let mut doc = page_moving(1200, 800);
-    let edit = find(&doc, "button", "Edit ▾");
+    let edit = find(&doc, "button", "Edit");
     click(&mut doc, edit);
     let menu = doc
         .inner

@@ -43,7 +43,12 @@ struct Window {
 /// A pointer at `x`, `y` in the window, the page scrolled down by `scrolled`.
 fn pointer(x: f32, y: f32, scrolled: f32, buttons: MouseEventButtons) -> BlitzPointerEvent {
     BlitzPointerEvent {
-        id: BlitzPointerId::MOUSE,
+        // `UNIT_SHOT_FINGER`: a finger's presses, not the mouse's.
+        id: if std::env::var_os("UNIT_SHOT_FINGER").is_some() {
+            BlitzPointerId::finger(1)
+        } else {
+            BlitzPointerId::MOUSE
+        },
         is_primary: true,
         coords: PointerCoords {
             page_x: x,
@@ -158,7 +163,7 @@ fn main() {
         let last = i + 1 == presses.len();
         let (x, y, scrolled) = {
             let inner = doc.inner.borrow();
-            let node = find(&inner, press);
+            let node = find(&inner, press.strip_prefix("menu:").unwrap_or(press));
             let r = inner.get_client_bounding_rect(node).unwrap();
             (
                 (r.x + r.width / 2.0) as f32,
@@ -166,9 +171,21 @@ fn main() {
                 inner.viewport_scroll().y as f32,
             )
         };
-        let event = |buttons| pointer(x, y, scrolled, buttons);
+        // `menu:selector`: the secondary button, which asks for a context menu.
+        let secondary = press.starts_with("menu:");
+        let event = |buttons| {
+            let mut event = pointer(x, y, scrolled, buttons);
+            if secondary {
+                event.button = MouseEventButton::Secondary;
+            }
+            event
+        };
         doc.handle_ui_event(UiEvent::PointerMove(event(MouseEventButtons::None)));
-        doc.handle_ui_event(UiEvent::PointerDown(event(MouseEventButtons::Primary)));
+        doc.handle_ui_event(UiEvent::PointerDown(event(if secondary {
+            MouseEventButtons::Secondary
+        } else {
+            MouseEventButtons::Primary
+        })));
         at(&mut doc, now);
         // `UNIT_SHOT_HOLD`: the last press is not let go.
         if !last || env("UNIT_SHOT_HOLD").is_empty() {

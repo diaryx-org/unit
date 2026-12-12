@@ -36,7 +36,9 @@ pub fn NavBar(
     let (safe, _) = unit.edges();
     rsx! {
         div { class: "unit-navbar {class}", role: "toolbar", "aria-label": "{title}",
-            style: "padding-top: {safe.top}px; padding-left: {safe.left + 4.0}px; padding-right: {safe.right + 4.0}px",
+            // The safe area above it is the style sheet's to place: inside a
+            // bar that fills the edge, over one that floats.
+            style: "--unit-safe-top: {safe.top}px; padding-left: {safe.left + 4.0}px; padding-right: {safe.right + 4.0}px",
             div { class: "unit-navbar-row",
                 div { class: "unit-navbar-side",
                     if let Some(b) = back {
@@ -114,7 +116,7 @@ pub fn TabBar(
     });
     rsx! {
         div { class: "unit-tabbar {class}",
-            style: "padding-bottom: {safe.bottom}px; padding-left: {safe.left}px; padding-right: {safe.right}px",
+            style: "--unit-safe-bottom: {safe.bottom}px; padding-left: {safe.left}px; padding-right: {safe.right}px",
           div { class: "unit-tabbar-tabs{focus.class()}", role: "tablist", "aria-label": label,
             tabindex: "0",
             onpointerdown: move |_| focus.press(),

@@ -505,6 +505,7 @@ dependencies = [
  "blitz-paint",
  "blitz-traits",
  "block2 0.6.2",
+ "data-url",
  "futures-util",
  "js-sys",
  "keyboard-types",
@@ -6936,8 +6937,7 @@ dependencies = [
 [[package]]
 name = "winit-web"
 version = "0.31.0-beta.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1c38d83a15b854abe625a3db8144ad9a5094899d9a0bc976b4edc4c233197563"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#0d7ee4fd5fc6b4a01a7630e65ef3b18fa35eaa70"
 dependencies = [
  "atomic-waker",
  "bitflags",

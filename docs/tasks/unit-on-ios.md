@@ -41,6 +41,33 @@ phone. What may differ there:
   click (both seen in `examples/ios-a11y`); that each control's state
   (ticked, pressed, a value) is read out is unchecked.
 
+**In a phone's browser, 2026-12-11.** The gallery drawn by Blitz in a canvas
+(`gallery/blitz`) was used on an iPhone, and then by emulated touches in
+headless Chromium over the DevTools protocol, which is a way to try a
+finger with no phone: taps, drags and holds at known places, the page
+scrolled by the wheel so the places are the same each run (a device scale
+of 1: at 2 the canvas kept a scale of 1 and every press landed elsewhere).
+
+- A **drag** on a slider stopped after a few pixels, and a list scrolled in
+  fits: the browser took each for a pan of the page and cancelled it. The
+  page's canvas is `touch-action: none` now, and a slider drags and a list
+  scrolls. The slider's own `touch-action: pan-y` was already right.
+- The **soft keyboard** did not come up: the fork's winit-web raised one
+  only for a request made inside a tap, and Blitz asks as the finger goes
+  down. It keeps the request for when the finger lifts now, and a focused
+  field pressed again asks again (diaryx-org/blitz). unit patches winit-web
+  from the fork, which it did not.
+- A **long press** and a **toast's buttons** work by touch there. What they
+  did was said only at the page's head, out of sight on a phone: the
+  gallery says it over the top of the window too.
+- **Pictures** carried in their own addresses drew as nothing: the canvas
+  build has no `net`, and takes `data-uri` now.
+- A **bar** in a theme whose bars float (Glass) took the safe area inside
+  itself, a pill twice its height: it stands clear of it instead.
+- Open: the page is not drawn under a phone browser's own bars
+  (`viewport-fit`, and the safe area told to unit); a context menu was
+  seen drawn under a pane of glass on the phone, and not in Chromium.
+
 **Done when.** The gallery runs on an iPhone and an iPad simulator, each
 component is used by touch and with VoiceOver, and what does not work has a
 fix or a task.

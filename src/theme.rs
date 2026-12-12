@@ -594,7 +594,7 @@ impl Shape {
         }
     }
 
-    fn entries(&self) -> [(&'static str, String); 25] {
+    fn entries(&self) -> [(&'static str, String); 26] {
         let px = |v: f64| format!("{v}px");
         [
             ("edge", px(self.edge)),
@@ -619,6 +619,13 @@ impl Shape {
             ("bar", self.bar.to_string()),
             ("bar-filter", self.bar_filter.to_string()),
             ("bar-inset", px(self.bar_inset)),
+            // 1 for a bar that fills the screen's edge, and so pads itself
+            // by the safe area there; 0 for one that floats, and stands
+            // clear of it instead.
+            (
+                "bar-fills",
+                if self.bar_inset > 0.0 { "0" } else { "1" }.to_string(),
+            ),
             ("bar-edge", px(self.bar_edge)),
             ("bar-radius", self.bar_radius.to_string()),
             ("bar-shadow", self.bar_shadow.to_string()),
@@ -992,6 +999,9 @@ impl Theme {
         s.push_str(".unit-root {\n");
         let _ = writeln!(s, "  --unit-font: {};", self.font);
         let _ = writeln!(s, "  --unit-heading-font: {};", self.heading_font);
+        // The safe area over a navigation bar and under a tab bar: none, until
+        // a bar names its own.
+        s.push_str("  --unit-safe-top: 0px;\n  --unit-safe-bottom: 0px;\n");
         for (name, value) in self.shape.entries() {
             let _ = writeln!(s, "  --unit-{name}: {value};");
         }
@@ -1026,7 +1036,7 @@ impl Theme {
         s.push_str("  --unit-glass-filter: none;\n  --unit-glass-lens: none;\n");
         s.push_str("  --unit-glass-meld: none;\n");
         // And a bar runs edge to edge, ruled off.
-        s.push_str("  --unit-bar-inset: 0px;\n  --unit-bar-edge: 1px;\n");
+        s.push_str("  --unit-bar-inset: 0px;\n  --unit-bar-edge: 1px;\n  --unit-bar-fills: 1;\n");
         s.push_str("  --unit-glass-thick: var(--unit-surface);\n");
         s.push_str("  --unit-float-filter: none;\n  --unit-bar-filter: none;\n");
         s.push_str("}\n");
