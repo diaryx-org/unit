@@ -566,8 +566,10 @@ fn MenuLevel(
                 // Taller than the page has room for: that tall, less the
                 // menu's own padding and border, and scrolling.
                 match l.clip {
+                    // Scrolled to an end it stops there: what is behind the
+                    // menu does not take the scroll up.
                     Some(h) => format!(
-                        "height: {}px; overflow-y: auto",
+                        "height: {}px; overflow-y: auto; overscroll-behavior: contain",
                         h - 2.0 * l.sizes.pad - 2.0
                     ),
                     None => String::new(),

@@ -645,6 +645,32 @@ fn a_menu_opens_at_its_first_row_after_one_that_was_scrolled() {
         ry < my,
         "scrolled, its first row is above it: {ry} over {my}"
     );
+    // A finger that drags the menu past its end scrolls nothing behind it.
+    let (mx, my, mw, mh) = boxes(&doc).0;
+    let before = doc.inner.borrow().viewport_scroll().y;
+    {
+        let id = BlitzPointerId::finger(1);
+        let (x, y) = (mx + mw / 2.0, my + mh - 12.0);
+        for (i, dy) in [0.0, -20.0, -40.0, -60.0, -80.0].into_iter().enumerate() {
+            let mut at = pointer(id, x, y + dy, MouseEventButtons::Primary);
+            at.coords.page_y += scrolled;
+            doc.handle_ui_event(if i == 0 {
+                UiEvent::PointerDown(at)
+            } else {
+                UiEvent::PointerMove(at)
+            });
+            settle(&mut doc);
+        }
+        let mut at = pointer(id, x, y - 80.0, MouseEventButtons::None);
+        at.coords.page_y += scrolled;
+        doc.handle_ui_event(UiEvent::PointerUp(at));
+        settle(&mut doc);
+    }
+    assert_eq!(
+        doc.inner.borrow().viewport_scroll().y,
+        before,
+        "the page behind a menu stays where it is"
+    );
     // A press outside it closes it, and one on its button opens it again.
     let menu = doc
         .inner
