@@ -685,24 +685,11 @@ fn a_menu_opens_at_its_first_row_after_one_that_was_scrolled() {
     let ((_, my, _, mh), (_, ry, _, _)) = boxes(&doc);
     assert!(mh < 150.0, "as tall as the page has room for: {mh}");
     assert!(ry >= my, "its first row in it: {ry} in {my}");
-    let rows = doc
-        .inner
-        .borrow()
-        .query_selector(".unit-menu-rows")
-        .unwrap()
-        .unwrap();
-    doc.inner
-        .borrow_mut()
-        .scroll_by(rows, 0.0, 1e6, blitz_dom::ScrollBehavior::Instant);
-    settle(&mut doc);
-    let ((_, my, _, _), (_, ry, _, _)) = boxes(&doc);
-    assert!(
-        ry < my,
-        "scrolled, its first row is above it: {ry} over {my}"
-    );
-    // A finger that drags the menu past its end scrolls nothing behind it.
+    // A finger drags its rows up, as far as it goes and no further, lights
+    // none of them as it passes, and scrolls nothing behind the menu.
     let (mx, my, mw, mh) = boxes(&doc).0;
     let before = doc.inner.borrow().viewport_scroll().y;
+    let first = ry;
     {
         let id = BlitzPointerId::finger(1);
         let (x, y) = (mx + mw / 2.0, my + mh - 12.0);
@@ -716,10 +703,31 @@ fn a_menu_opens_at_its_first_row_after_one_that_was_scrolled() {
             });
             settle(&mut doc);
         }
+        let ((_, my, _, _), (_, ry, _, _)) = boxes(&doc);
+        // Past its end by now, where it gives less than the finger asks.
+        let pulled = ry;
+        assert!(
+            pulled < first - 20.0 && pulled > first - 80.0,
+            "its rows follow the finger, and stretch past their end: {first} -> {pulled}"
+        );
+        assert!(ry < my, "its first row is above it: {ry} over {my}");
+        let lit = doc.inner.borrow().query_selector(".unit-item.hot").unwrap();
+        assert_eq!(lit, None, "a finger scrolling lights no row");
         let mut at = pointer(id, x, y - 80.0, MouseEventButtons::None);
         at.coords.page_y += scrolled;
         doc.handle_ui_event(UiEvent::PointerUp(at));
         settle(&mut doc);
+        assert!(menu_open(&doc), "and its lift chooses nothing");
+        // A frame at a time, on the page's timer.
+        for _ in 0..50 {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            settle(&mut doc);
+        }
+        let ry = boxes(&doc).1.1;
+        assert!(
+            ry > pulled && ry < first,
+            "let go, they spring back to their end: {pulled} -> {ry}"
+        );
     }
     assert_eq!(
         doc.inner.borrow().viewport_scroll().y,

@@ -359,7 +359,7 @@ pub fn now() -> f64 {
 }
 
 /// The finger's recent positions, for its speed when it lets go.
-#[derive(Default, Debug)]
+#[derive(Clone, Default, Debug, PartialEq)]
 pub struct Tracker {
     samples: VecDeque<(f64, f64)>,
 }

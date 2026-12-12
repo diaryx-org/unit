@@ -481,6 +481,22 @@ fn LayerView(unit: Unit) -> Element {
     } else {
         ""
     };
+    let gliding = use_signal(|| false);
+    let lift = move || {
+        let mut l = unit.layer;
+        let held = l.peek().menu.as_ref().is_some_and(|(m, _)| m.held());
+        let goes = held
+            && l.write()
+                .menu
+                .as_mut()
+                .is_some_and(|(m, _)| m.finger_up(crate::scroll::now()));
+        if goes {
+            crate::scroll::frames(unit, gliding, move |dt| {
+                let mut l = unit.layer;
+                l.write().menu.as_mut().is_some_and(|(m, _)| m.glide(dt))
+            });
+        }
+    };
     // The layer itself is always displayed, and lets the pointer through to
     // the page; what it holds is shown and hidden.
     rsx! {
@@ -493,6 +509,22 @@ fn LayerView(unit: Unit) -> Element {
                     unit.set_viewport(size.width, size.height);
                 }
             },
+            // A finger that came down on a menu scrolls it, wherever it has
+            // got to since, and lifting leaves it moving: on at the finger's
+            // speed, or back from past an end.
+            onpointermove: move |e: PointerEvent| {
+                if e.pointer_type() != "touch" {
+                    return;
+                }
+                let y = e.client_coordinates().y;
+                let mut l = unit.layer;
+                let held = l.peek().menu.as_ref().is_some_and(|(m, _)| m.held());
+                if held && let Some((m, _)) = l.write().menu.as_mut() {
+                    m.finger_move(y, crate::scroll::now());
+                }
+            },
+            onpointerup: move |_| lift(),
+            onpointercancel: move |_| lift(),
             // A press anywhere outside a menu closes it, and outside a dialog
             // or an action sheet cancels it, as Escape does; it is not also
             // a press on whatever is under it. (What a dialog or a sheet sits
@@ -565,15 +597,19 @@ fn MenuLevel(
                 l.opening,
                 // Taller than the page has room for: that tall, less the
                 // menu's own padding and border, and scrolling.
+                // The rows are scrolled by the menu itself (`Menu::finger_move`,
+                // `Menu::wheel`), not by the renderer, which has no rubber
+                // band and lights rows as they pass: the box only clips
+                // them. What is behind the menu takes no scroll from it.
                 match l.clip {
-                    // Scrolled to an end it stops there: what is behind the
-                    // menu does not take the scroll up.
-                    Some(h) => format!(
-                        "height: {}px; overflow-y: auto; overscroll-behavior: contain",
-                        h - 2.0 * l.sizes.pad - 2.0
+                    Some(_) => format!(
+                        "height: {}px; overflow: hidden; overscroll-behavior: contain",
+                        l.view()
                     ),
-                    None => String::new(),
+                    None => "overflow: hidden; overscroll-behavior: contain".to_string(),
                 },
+                -l.scroll,
+                l.view(),
                 l.entries.clone(),
                 l.hot,
                 l.cell,
@@ -594,24 +630,32 @@ fn MenuLevel(
                 e.stop_propagation();
                 // Where a finger came down, for its lift to be a tap or not.
                 let at = e.client_coordinates();
-                unit.finger
-                    .clone()
-                    .set((e.pointer_type() == "touch").then_some((at.x, at.y)));
+                let finger = e.pointer_type() == "touch";
+                unit.finger.clone().set(finger.then_some((at.x, at.y)));
                 let mut l = unit.layer;
                 if let Some((m, _)) = l.write().menu.as_mut() {
                     m.press();
+                    // A finger holds the level, to scroll it (`Layer`).
+                    if finger {
+                        m.finger_down(depth, at.y, crate::scroll::now());
+                    }
                 }
             },
-            for (opening, style, entries, hot, cell) in rows {
+            for (opening, style, top, view, entries, hot, cell) in rows {
                 div { key: "{opening}", class: "unit-menu-rows", style,
-                    onscroll: move |_| {
+                    onwheel: move |e: WheelEvent| {
+                        e.prevent_default();
+                        e.stop_propagation();
+                        let (_, dy) = crate::scroll::wheel_delta(e.delta(), view);
                         let mut l = unit.layer;
                         if let Some((m, _)) = l.write().menu.as_mut() {
-                            m.scroll();
+                            m.wheel(depth, dy);
                         }
                     },
-                    for (i, entry) in entries.iter().enumerate() {
-                        {entry_view(unit, depth, i, entry, (hot == Some(i)).then_some(cell))}
+                    div { style: "position: relative; top: {top}px",
+                        for (i, entry) in entries.iter().enumerate() {
+                            {entry_view(unit, depth, i, entry, (hot == Some(i)).then_some(cell))}
+                        }
                     }
                 }
             }
@@ -626,7 +670,7 @@ fn entry_view(unit: Unit, depth: usize, i: usize, entry: &Entry, lit: Option<usi
         return palette_view(unit, depth, i, items, lit);
     }
     let hot = lit.is_some();
-    let hover = move |_: PointerEvent| {
+    let light = move || {
         let mut l = unit.layer;
         let now = l
             .peek()
@@ -640,11 +684,25 @@ fn entry_view(unit: Unit, depth: usize, i: usize, entry: &Entry, lit: Option<usi
             m.hover(depth, i);
         }
     };
+    // A mouse lights what it is over. A finger passing over a row is
+    // scrolling, or about to: it lights the row it comes down on, until it
+    // moves off (`Menu::finger_move`).
+    let hover = move |e: PointerEvent| {
+        if e.pointer_type() != "touch" {
+            light();
+        }
+    };
+    let press = move |e: PointerEvent| {
+        if e.pointer_type() == "touch" {
+            light();
+        }
+    };
     let release = move |e: PointerEvent| {
-        e.stop_propagation();
+        // A finger that moved was scrolling: the lift is the layer's.
         if unit.strayed(&e) {
             return;
         }
+        e.stop_propagation();
         let mut l = unit.layer;
         let outcome = l
             .write()
@@ -689,7 +747,7 @@ fn entry_view(unit: Unit, depth: usize, i: usize, entry: &Entry, lit: Option<usi
                     "aria-checked": item.checkable.then(|| item.checked.to_string()),
                     "aria-disabled": (!item.enabled).then_some("true"),
                     "aria-label": "{item.label}",
-                    onpointermove: hover, onpointerup: release,
+                    onpointerdown: press, onpointermove: hover, onpointerup: release,
                     span { class: "unit-tick", "aria-hidden": "true",
                         if item.checked { Icon { d: paths::CHECK, size: 14.0 } }
                     }
@@ -730,7 +788,7 @@ fn palette_view(
     let plain = items.iter().all(|i| i.icon.is_none());
     let cells = items.iter().cloned().enumerate().map(|(cell, item)| {
         let hot = lit == Some(cell);
-        let hover = move |_: PointerEvent| {
+        let light = move || {
             let mut l = unit.layer;
             let now = l
                 .peek()
@@ -744,11 +802,21 @@ fn palette_view(
                 m.hover_at(depth, i, cell);
             }
         };
+        let hover = move |e: PointerEvent| {
+            if e.pointer_type() != "touch" {
+                light();
+            }
+        };
+        let press = move |e: PointerEvent| {
+            if e.pointer_type() == "touch" {
+                light();
+            }
+        };
         let release = move |e: PointerEvent| {
-            e.stop_propagation();
             if unit.strayed(&e) {
                 return;
             }
+            e.stop_propagation();
             let mut l = unit.layer;
             let outcome = l
                 .write()
@@ -781,7 +849,7 @@ fn palette_view(
                 "aria-checked": item.checkable.then(|| item.checked.to_string()),
                 "aria-disabled": (!item.enabled).then_some("true"),
                 "aria-label": "{item.label}",
-                onpointermove: hover, onpointerup: release,
+                onpointerdown: press, onpointermove: hover, onpointerup: release,
                 if let Some(d) = item.icon {
                     Icon { d, ink, size: 18.0 }
                 }
