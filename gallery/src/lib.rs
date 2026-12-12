@@ -268,12 +268,31 @@ html, body { margin: 0; }
                       box-sizing: border-box; padding: 64px 16px 90px; }
 .gallery-covers { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
 .gallery-cover { width: 96px; height: 132px; border-radius: 4px 8px 8px 4px; }
-.gallery-glass-bar { position: absolute; left: 12px; right: 12px; top: 10px; padding: 4px 8px;
-                     display: flex; align-items: center; gap: 4px; }
-.gallery-glass-title { flex: 1; text-align: center; font-weight: 600; }
-.gallery-glass-dock { position: absolute; left: 50%; bottom: 14px; width: 300px; margin-left: -150px;
-                      padding: 6px; display: flex; justify-content: space-around; box-sizing: border-box; }
-.gallery-glass-pane { position: absolute; right: 16px; top: 84px; width: 210px; padding: 12px 14px;
+/* The bar: three panes of one group, and a menu that pours out of the last
+   and parts from it. */
+.gallery-glass-top { position: absolute; left: 12px; right: 12px; top: 10px; height: 44px;
+                     display: flex; gap: 12px; align-items: flex-start; }
+.gallery-glass-top > .unit-glass, .gallery-glass-bottom > .unit-glass {
+    height: 44px; box-sizing: border-box; padding: 0 6px; display: flex; align-items: center; gap: 4px; }
+.gallery-glass-title { flex: 1; justify-content: center; font-weight: 600; }
+.gallery-glass-top > .gallery-glass-menu {
+    position: absolute; right: 0; top: 56px; width: 180px; height: auto; padding: 6px;
+    flex-direction: column; align-items: stretch; gap: 2px; transform-origin: top right;
+    transition: transform var(--unit-motion-enter) var(--unit-ease), opacity var(--unit-motion-enter) var(--unit-ease); }
+/* Shut, it is drawn back into the pane it came from, and hidden once it is there. */
+.gallery-glass-top > .gallery-glass-menu.shut {
+    transform: translate(-16px, -46px) scale(0.2); opacity: 0; pointer-events: none; visibility: hidden;
+    transition: transform var(--unit-motion-enter) var(--unit-ease), opacity var(--unit-motion-enter) var(--unit-ease),
+                visibility 0s linear var(--unit-motion-enter); }
+.gallery-glass-menu .unit-button { justify-content: flex-start; }
+/* The dock: a pane, and a button beside it that slides into it and out. */
+.gallery-glass-bottom { position: absolute; left: 50%; bottom: 14px; width: 300px; margin-left: -150px;
+                        height: 44px; display: flex; gap: 12px; }
+.gallery-glass-dock { flex: 1; justify-content: space-around; }
+.gallery-glass-add { width: 44px; justify-content: center;
+                     transition: transform var(--unit-motion-enter) var(--unit-ease); }
+.gallery-glass-add.joined { transform: translateX(-20px); }
+.gallery-glass-pane { position: absolute; left: 16px; top: 84px; width: 210px; padding: 12px 14px;
                       display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; }
 "#;
 
@@ -297,6 +316,8 @@ fn Page(
     let mut spelling = use_signal(|| true);
     let mut wrap = use_signal(|| false);
     let mut glassy = use_signal(|| true);
+    let mut glass_menu = use_signal(|| false);
+    let mut glass_joined = use_signal(|| false);
     let mut size = use_signal(|| Some(1usize));
     let mut view = use_signal(|| Some(0usize));
     let mut tone = use_signal(|| Some(1usize));
@@ -788,25 +809,52 @@ fn Page(
                                     "We rowed out past the buoy before anyone was awake. The water was glass,                                      and the far shore was still a grey line under the pines. Grandpa says the                                      pike come up at dawn. We saw nothing but our own wake, and a heron that                                      would not look at us." }
                             }
                         }
-                        Glass { pill: true, class: "gallery-glass-bar",
-                            Button { icon: paths::CHEVRON_LEFT, label: "Back", variant: Variant::Ghost, class: "unit-icon",
-                                     onpress: move |_| said.set("Back, on glass, pressed.".into()) }
-                            span { class: "gallery-glass-title", "The Lake" }
-                            Button { icon: paths::SHARE, label: "Share", variant: Variant::Ghost, class: "unit-icon",
-                                     onpress: move |_| said.set("Share, on glass, pressed.".into()) }
-                            Button { icon: paths::MORE, label: "More", variant: Variant::Ghost, class: "unit-icon",
-                                     onpress: move |_| said.set("More, on glass, pressed.".into()) }
+                        GlassGroup { class: "gallery-glass-top",
+                            Glass { pill: true,
+                                Button { icon: paths::CHEVRON_LEFT, label: "Back", variant: Variant::Ghost, class: "unit-icon",
+                                         onpress: move |_| said.set("Back, on glass, pressed.".into()) }
+                            }
+                            Glass { pill: true, class: "gallery-glass-title", "The Lake" }
+                            Glass { pill: true,
+                                Button { icon: paths::SHARE, label: "Share", variant: Variant::Ghost, class: "unit-icon",
+                                         onpress: move |_| said.set("Share, on glass, pressed.".into()) }
+                                Button { icon: paths::MORE, label: "More", variant: Variant::Ghost, class: "unit-icon",
+                                         onpress: move |_| {
+                                             glass_menu.toggle();
+                                             said.set(if glass_menu() { "The glass menu poured out." } else { "The glass menu drew back." }.into());
+                                         } }
+                            }
+                            Glass { class: if glass_menu() { "gallery-glass-menu" } else { "gallery-glass-menu shut" },
+                                for (name, d) in [("Bookmark", paths::BOOKMARK), ("Copy Link", paths::LINK),
+                                                  ("Move to Trash", paths::TRASH)] {
+                                    Button { key: "{name}", icon: d, variant: Variant::Ghost,
+                                             onpress: move |_| {
+                                                 glass_menu.set(false);
+                                                 said.set(format!("{name}, from the glass menu, pressed."));
+                                             },
+                                             "{name}" }
+                                }
+                            }
                         }
                         Glass { class: "gallery-glass-pane",
                             Heading { level: 3, "A pane" }
                             Text { dim: true, "The shelf scrolls under it, frosted, and bends at its rim." }
                             Switch { on: glassy(), onchange: move |v| glassy.set(v), "Wrap lines" }
                         }
-                        Glass { pill: true, class: "gallery-glass-dock",
-                            for (name, d) in [("Bookmarks", paths::BOOKMARK), ("Shelf", paths::LIBRARY),
-                                              ("Search", paths::SEARCH), ("Settings", paths::GEAR)] {
-                                Button { key: "{name}", icon: d, label: name, variant: Variant::Ghost, class: "unit-icon",
-                                         onpress: move |_| said.set(format!("{name}, on glass, pressed.")) }
+                        GlassGroup { class: "gallery-glass-bottom",
+                            Glass { pill: true, class: "gallery-glass-dock",
+                                for (name, d) in [("Bookmarks", paths::BOOKMARK), ("Shelf", paths::LIBRARY),
+                                                  ("Search", paths::SEARCH), ("Settings", paths::GEAR)] {
+                                    Button { key: "{name}", icon: d, label: name, variant: Variant::Ghost, class: "unit-icon",
+                                             onpress: move |_| said.set(format!("{name}, on glass, pressed.")) }
+                                }
+                            }
+                            Glass { pill: true, class: if glass_joined() { "gallery-glass-add joined" } else { "gallery-glass-add" },
+                                Button { icon: paths::PLUS, label: "Join the dock", variant: Variant::Ghost, class: "unit-icon",
+                                         onpress: move |_| {
+                                             glass_joined.toggle();
+                                             said.set(if glass_joined() { "The button flowed into the dock." } else { "The button parted from the dock." }.into());
+                                         } }
                             }
                         }
                     }

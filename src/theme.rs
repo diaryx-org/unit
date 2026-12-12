@@ -413,6 +413,11 @@ pub struct Shape {
     /// the light on it and how far its colours part. `none` for none. A
     /// browser draws the filter alone.
     pub glass_lens: &'static str,
+    /// How near two panes of one [`GlassGroup`](crate::GlassGroup) flow
+    /// into each other, where the renderer draws that (Blitz, by
+    /// `--blitz-glass-group`): a length, or `none` for panes that stay
+    /// apart.
+    pub glass_meld: &'static str,
 }
 
 impl Shape {
@@ -431,8 +436,9 @@ impl Shape {
         menu_inset: 5.0,
         focus_ring: 2.0,
         heading_weight: 700,
-        glass_filter: "blur(4px) saturate(1.4)",
-        glass_lens: "32px 14px 1 0.06",
+        glass_filter: "blur(2px) saturate(1.4)",
+        glass_lens: "16px 7px 1 0.06",
+        glass_meld: "8px",
     };
 
     /// [`Theme::soft`]'s: buttons and chips drawn by fill, not edge, but
@@ -451,8 +457,9 @@ impl Shape {
         menu_inset: 6.0,
         focus_ring: 3.0,
         heading_weight: 600,
-        glass_filter: "blur(4px) saturate(1.5)",
-        glass_lens: "36px 16px 1 0.06",
+        glass_filter: "blur(2px) saturate(1.5)",
+        glass_lens: "18px 8px 1 0.06",
+        glass_meld: "10px",
     };
 
     /// [`Theme::sharp`]'s: square, ruled edges everywhere, and nothing that
@@ -472,9 +479,10 @@ impl Shape {
         heading_weight: 800,
         glass_filter: "none",
         glass_lens: "none",
+        glass_meld: "none",
     };
 
-    fn entries(&self) -> [(&'static str, String); 14] {
+    fn entries(&self) -> [(&'static str, String); 15] {
         let px = |v: f64| format!("{v}px");
         [
             ("edge", px(self.edge)),
@@ -491,6 +499,7 @@ impl Shape {
             ("heading-weight", self.heading_weight.to_string()),
             ("glass-filter", self.glass_filter.to_string()),
             ("glass-lens", self.glass_lens.to_string()),
+            ("glass-meld", self.glass_meld.to_string()),
         ]
     }
 }
@@ -836,6 +845,7 @@ impl Theme {
         s.push_str("  --unit-glass: var(--unit-surface);\n");
         s.push_str("  --unit-glass-edge: var(--unit-border);\n");
         s.push_str("  --unit-glass-filter: none;\n  --unit-glass-lens: none;\n");
+        s.push_str("  --unit-glass-meld: none;\n");
         s.push_str("}\n");
         // Less motion, and a terminal's cells: nothing takes any time.
         let still = "  --unit-motion-quick: 0ms;\n  --unit-motion-enter: 0ms;\n  --unit-motion-exit: 0ms;\n";

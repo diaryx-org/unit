@@ -37,4 +37,12 @@ draw.
 **Since, 2026-12-11.** One pane refracts: `Glass` is frosted by
 `backdrop-filter` and bent at its rim by the fork's `--blitz-glass`
 (`Shape::glass_lens`), and `gallery/examples/shot.rs` draws the gallery
-into a PNG to judge it by. Two panes still do not meld.
+into a PNG to judge it by.
+
+**And they meld.** `GlassGroup`'s panes are one body where they near
+(`--blitz-glass-group`, `Shape::glass_meld`): the gallery's bar pours a
+menu out of itself and its dock takes a button in, on the theme's own
+motion. `UNIT_SHOT_PRESS` and `UNIT_SHOT_AFTER` draw a moment part-way
+through. Still open from this note: the choice of a segmented control or a
+tab bar as a lens of glass that slides over its pane, which is one pane on
+another, not two side by side; and a body that stretches with its speed.
