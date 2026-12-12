@@ -124,6 +124,25 @@ pub fn Slider(
     // it travel. A move anywhere is read against the rail instead.
     let mut mounted = use_signal(|| None::<std::rc::Rc<MountedData>>);
     let mut placed = use_signal(|| None::<(f64, f64)>);
+    // Whether a press on it has begun to drag. From then the window's
+    // pointer is the slider's, wherever it wanders: a finger drifts off a
+    // rail a few points tall, and Blitz, unlike a browser, sends a finger's
+    // moves to whatever is under it, the next slider down as readily.
+    let mut dragging = use_signal(|| false);
+    // Where the press that may become a drag went down.
+    let mut pressed = use_signal(|| None::<(f64, f64)>);
+    let taking = if dragging() { "auto" } else { "none" };
+    // The stop under a pointer at `x` along the rail, which is in by half
+    // a thumb (8px) at each end.
+    let follow = move |x: f64| {
+        let Some((left, width)) = *placed.peek() else {
+            return;
+        };
+        if width > 16.0 {
+            let along = ((x - left - 8.0) / (width - 16.0)).clamp(0.0, 1.0);
+            set((along * n as f64).round() as usize);
+        }
+    };
     let off = if disabled { " off" } else { "" };
     rsx! {
         div {
@@ -137,7 +156,20 @@ pub fn Slider(
             "aria-valuetext": text,
             "aria-disabled": disabled.then_some("true"),
             onmounted: move |e: MountedEvent| mounted.set(Some(e.data())),
-            onpointerdown: move |_| {
+            // The drag ends where the pointer lifts, and a renderer may send
+            // that to what was pressed rather than to what is under it.
+            onpointerup: move |_| {
+                pressed.set(None);
+                dragging.set(false);
+            },
+            onpointercancel: move |_| {
+                pressed.set(None);
+                dragging.set(false);
+            },
+            onpointerdown: move |e: PointerEvent| {
+                let at = e.client_coordinates();
+                pressed.set(Some((at.x, at.y)));
+                dragging.set(false);
                 focus.press();
                 if let Some(m) = mounted.peek().clone() {
                     spawn(async move {
@@ -147,17 +179,26 @@ pub fn Slider(
                     });
                 }
             },
-            // A press held and moved: the stop under it along the rail,
-            // which is in by half a thumb (8px) at each end.
+            // A press held and moved along the rail: the stop under it, and
+            // the drag begun. Not at the press, nor by a move mostly up or
+            // down: a finger that goes down on a slider and sets off that way
+            // is scrolling the page, and the slider must leave it to.
             onpointermove: move |e: PointerEvent| {
-                let Some((left, width)) = *placed.peek() else {
+                let Some((x0, y0)) = *pressed.peek() else {
                     return;
                 };
-                if e.held_buttons().is_empty() || width <= 16.0 {
+                if e.held_buttons().is_empty() || placed.peek().is_none() || disabled {
                     return;
                 }
-                let along = ((e.client_coordinates().x - left - 8.0) / (width - 16.0)).clamp(0.0, 1.0);
-                set((along * n as f64).round() as usize);
+                let at = e.client_coordinates();
+                let (dx, dy) = ((at.x - x0).abs(), (at.y - y0).abs());
+                if !*dragging.peek() {
+                    if dx < 4.0 || dx < dy {
+                        return;
+                    }
+                    dragging.set(true);
+                }
+                follow(at.x);
             },
             onfocus: move |_| focus.dom_focus(),
             onblur: move |_| focus.dom_blur(),
@@ -175,13 +216,25 @@ pub fn Slider(
                         class: "unit-slider-stop",
                         style: if i == 0 || i == n { "flex-grow: 0.5" } else { "flex-grow: 1" },
                         onpointerdown: move |_| set(i),
-                        onpointermove: move |e: PointerEvent| {
-                            if !e.held_buttons().is_empty() {
-                                set(i);
-                            }
-                        },
                     }
                 }
+            }
+            // While it is dragged, the window's pointer is the slider's.
+            div {
+                class: "unit-slider-drag",
+                style: "position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 1000; touch-action: none; pointer-events: {taking};",
+                onpointermove: move |e: PointerEvent| {
+                    if e.held_buttons().is_empty() {
+                        dragging.set(false);
+                    } else {
+                        follow(e.client_coordinates().x);
+                    }
+                },
+                // A press that finds it still here ends it.
+                onpointerdown: move |_| dragging.set(false),
+                onpointerup: move |_| dragging.set(false),
+                onpointercancel: move |_| dragging.set(false),
+                onpointerleave: move |_| dragging.set(false),
             }
         }
     }

@@ -3611,3 +3611,71 @@ fn a_photo_flies_out_of_its_tile_and_back_into_it() {
     key(&mut doc, Key::Named(NamedKey::Escape));
     assert!(until_closed(&mut doc).is_some(), "fading where it is");
 }
+
+/// A finger down at the first of `path`, moved through the rest, and let go.
+fn finger_path(doc: &mut DioxusDocument, path: &[(f64, f64)]) {
+    let id = BlitzPointerId::finger(1);
+    let at = |(x, y): (f64, f64), buttons| pointer(id, x, y, buttons);
+    doc.handle_ui_event(UiEvent::PointerDown(at(
+        path[0],
+        MouseEventButtons::Primary,
+    )));
+    settle(doc);
+    for point in &path[1..] {
+        doc.handle_ui_event(UiEvent::PointerMove(at(*point, MouseEventButtons::Primary)));
+        settle(doc);
+    }
+    doc.handle_ui_event(UiEvent::PointerUp(at(
+        *path.last().unwrap(),
+        MouseEventButtons::None,
+    )));
+    settle(doc);
+}
+
+/// A finger on a slider. Across it, it drags the thumb, wherever it wanders
+/// on the way, over the next slider down and beyond: neither that slider nor
+/// the page moves. Down it, it scrolls the page, and the thumb stays.
+#[test]
+fn a_finger_drags_a_slider_across_and_scrolls_the_page_down_it() {
+    let mut doc = page(390, 2000);
+    let sliders: Vec<NodeId> = doc
+        .inner
+        .borrow()
+        .query_selector_all(".unit-slider")
+        .unwrap()
+        .into_iter()
+        .collect();
+    let (volume, steps) = (sliders[0], sliders[1]);
+    let value = |doc: &DioxusDocument, slider| attr(doc, slider, "aria-valuenow").unwrap();
+    let scrolled = |doc: &DioxusDocument| doc.inner.borrow().viewport_scroll().y;
+    let (x, y, w, h) = rect(&doc, volume);
+    let (_, below, _, _) = rect(&doc, steps);
+    let thumb = (x + w * 0.4, y + h / 2.0);
+    let (was, others) = (value(&doc, volume), value(&doc, steps));
+
+    // Across, drifting down through the slider below.
+    let across: Vec<(f64, f64)> = (0..=20)
+        .map(|i| {
+            let t = f64::from(i) / 20.0;
+            (
+                thumb.0 + (w * 0.5) * t,
+                thumb.1 + (below - y + 40.0) * t * t,
+            )
+        })
+        .collect();
+    finger_path(&mut doc, &across);
+    assert_ne!(value(&doc, volume), was, "the thumb followed the finger");
+    assert_eq!(value(&doc, steps), others, "the slider below stayed");
+    assert_eq!(scrolled(&doc), 0.0, "the page stayed");
+
+    // Down: the page scrolls, and the thumb stays where the drag left it.
+    let now = value(&doc, volume);
+    let at = rect(&doc, volume);
+    let start = (at.0 + at.2 * 0.9, at.1 + at.3 / 2.0);
+    let down: Vec<(f64, f64)> = (0..=20)
+        .map(|i| (start.0 + f64::from(i) * 0.2, start.1 - f64::from(i) * 8.0))
+        .collect();
+    finger_path(&mut doc, &down);
+    assert!(scrolled(&doc) > 0.0, "the page scrolled");
+    assert_eq!(value(&doc, volume), now, "the thumb stayed");
+}

@@ -90,9 +90,11 @@ fn chosen() -> (Appearance, Density) {
         "light" => Appearance::Light,
         _ => Appearance::System,
     };
+    // The device's own, unless the environment names one.
     let density = match env("UNIT_DENSITY").as_str() {
         "touch" => Density::Touch,
-        _ => Density::Regular,
+        "regular" => Density::Regular,
+        _ => Density::detected(),
     };
     (appearance, density)
 }
@@ -879,6 +881,13 @@ fn Page(
                                     "We rowed out past the buoy before anyone was awake. The water was glass,                                      and the far shore was still a grey line under the pines. Grandpa says the                                      pike come up at dawn. We saw nothing but our own wake, and a heron that                                      would not look at us." }
                             }
                         }
+                        // Before the bars, so that the menu one of them opens is drawn
+                        // over it and not under.
+                        Glass { class: "gallery-glass-pane",
+                            Heading { level: 3, "A pane" }
+                            Text { dim: true, "The shelf scrolls under it, frosted, and bends at its rim." }
+                            Switch { on: glassy(), onchange: move |v| glassy.set(v), "Wrap lines" }
+                        }
                         GlassGroup { class: "gallery-glass-top",
                             Glass { pill: true, lights: true, class: "gallery-glass-round",
                                 Button { icon: paths::CHEVRON_LEFT, label: "Back", variant: Variant::Ghost, class: "unit-icon",
@@ -919,11 +928,6 @@ fn Page(
                                     }
                                 }
                             }
-                        }
-                        Glass { class: "gallery-glass-pane",
-                            Heading { level: 3, "A pane" }
-                            Text { dim: true, "The shelf scrolls under it, frosted, and bends at its rim." }
-                            Switch { on: glassy(), onchange: move |v| glassy.set(v), "Wrap lines" }
                         }
                         GlassGroup { class: "gallery-glass-bottom",
                             Glass { pill: true, class: "gallery-glass-dock",
