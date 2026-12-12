@@ -283,7 +283,7 @@ html, body { margin: 0; }
 .gallery-glass-more.away { transform: scale(0.01); opacity: 0; }
 .gallery-glass-more.away > * { opacity: 0; }
 .gallery-glass-more.back { transition: background-color var(--unit-motion-quick) var(--unit-ease);
-                           animation: gallery-more-back calc(var(--unit-motion-quick) * 2.4) linear; }
+                           animation: gallery-more-back calc(var(--unit-motion-quick) * 2.5) linear; }
 @keyframes gallery-more-back { 0% { transform: scale(0.01); } 60% { transform: scale(0.01); } 100% { transform: scale(1); } }
 /* The menu lies over the button, and grows from the button's own middle. */
 .gallery-glass-corner > .gallery-glass-menu {
@@ -292,33 +292,52 @@ html, body { margin: 0; }
 .gallery-glass-menu .unit-button { justify-content: flex-start; }
 .gallery-glass-menu-rows { display: flex; flex-direction: column; gap: 2px; }
 .gallery-glass-corner > .gallery-glass-menu.shut { visibility: hidden; pointer-events: none; transform: scale(0.23, 0.27); }
-.gallery-glass-corner > .gallery-glass-menu.open { animation: gallery-pour calc(var(--unit-motion-quick) * 3) linear; }
-.gallery-glass-menu.open > .gallery-glass-menu-rows { animation: gallery-pour-rows calc(var(--unit-motion-quick) * 3) linear; }
+/* The times are a recording's of iOS 26's own menu, measured frame by frame: a
+   spring, at the menu's size in about a third of its time, 4% past it at half,
+   and the rest of it settling. */
+.gallery-glass-corner > .gallery-glass-menu.open { animation: gallery-pour calc(var(--unit-motion-quick) * 3.8) linear; }
+.gallery-glass-menu.open > .gallery-glass-menu-rows { animation: gallery-pour-rows calc(var(--unit-motion-quick) * 3.8) linear; }
 .gallery-glass-corner > .gallery-glass-menu.closing {
     visibility: hidden; pointer-events: none; transform: scale(0.23, 0.27);
-    animation: gallery-pour-back calc(var(--unit-motion-quick) * 2.4) linear; }
-.gallery-glass-menu.closing > .gallery-glass-menu-rows { opacity: 0; animation: gallery-pour-rows-back calc(var(--unit-motion-quick) * 2.4) linear; }
+    animation: gallery-pour-back calc(var(--unit-motion-quick) * 2.5) linear; }
+.gallery-glass-menu.closing > .gallery-glass-menu-rows { opacity: 0; animation: gallery-pour-rows-back calc(var(--unit-motion-quick) * 2.5) linear; }
 @keyframes gallery-pour {
-    0%   { transform: translate(0px, 0px) scale(0.23, 0.27); border-radius: 110px; }
-    14%  { transform: translate(-5px, 14px) scale(0.22, 0.34); border-radius: 110px; }
-    30%  { transform: translate(-12px, 40px) scale(0.36, 0.5); border-radius: 110px; }
-    48%  { transform: translate(-12px, 42px) scale(0.6, 0.72); border-radius: 80px; }
-    66%  { transform: translate(-4px, 14px) scale(0.9, 0.94); border-radius: 40px; }
-    82%  { transform: translate(0px, -2px) scale(1.03, 1.03); border-radius: 24px; }
-    100% { transform: translate(0px, 0px) scale(1, 1); border-radius: 22px; }
+    0% { transform: translate(0px, 0px) scale(0.230, 0.270); border-radius: 110px; }
+    5.4% { transform: translate(-4px, 14px) scale(0.361, 0.394); border-radius: 110px; }
+    9% { transform: translate(-8px, 26px) scale(0.415, 0.445); border-radius: 110px; }
+    12.6% { transform: translate(-11px, 36px) scale(0.515, 0.540); border-radius: 110px; }
+    16.3% { transform: translate(-12px, 40px) scale(0.615, 0.635); border-radius: 110px; }
+    20% { transform: translate(-10px, 34px) scale(0.746, 0.759); border-radius: 80px; }
+    23.5% { transform: translate(-8px, 26px) scale(0.823, 0.832); border-radius: 50px; }
+    29% { transform: translate(-4px, 12px) scale(0.908, 0.912); border-radius: 34px; }
+    32.6% { transform: translate(-2px, 4px) scale(0.969, 0.971); border-radius: 26px; }
+    36% { transform: translate(0px, 0px) scale(0.992, 0.993); border-radius: 23px; }
+    42% { transform: translate(0px, 0px) scale(1.012, 1.011); border-radius: 22px; }
+    49% { transform: translate(0px, 0px) scale(1.025, 1.023); border-radius: 22px; }
+    54% { transform: translate(0px, 0px) scale(1.029, 1.028); border-radius: 22px; }
+    63.5% { transform: translate(0px, 0px) scale(1.022, 1.020); border-radius: 22px; }
+    74% { transform: translate(0px, 0px) scale(1.012, 1.011); border-radius: 22px; }
+    85% { transform: translate(0px, 0px) scale(1.003, 1.003); border-radius: 22px; }
+    100% { transform: translate(0px, 0px) scale(1.000, 1.000); border-radius: 22px; }
 }
 @keyframes gallery-pour-rows {
     0%   { opacity: 0; filter: blur(8px); }
-    30%  { opacity: 0.15; filter: blur(8px); }
-    66%  { opacity: 0.7; filter: blur(3px); }
+    12%  { opacity: 0.15; filter: blur(8px); }
+    24%  { opacity: 0.6; filter: blur(4px); }
+    36%  { opacity: 1; filter: blur(0px); }
     100% { opacity: 1; filter: blur(0px); }
 }
 @keyframes gallery-pour-back {
-    0%   { visibility: visible; transform: translate(0px, 0px) scale(1, 1); border-radius: 22px; }
-    25%  { visibility: visible; transform: translate(-4px, 12px) scale(0.8, 0.8); border-radius: 60px; }
-    55%  { visibility: visible; transform: translate(-12px, 40px) scale(0.4, 0.5); border-radius: 110px; }
-    82%  { visibility: visible; transform: translate(-5px, 16px) scale(0.23, 0.32); border-radius: 110px; }
-    100% { visibility: visible; transform: translate(0px, 0px) scale(0.2, 0.22); border-radius: 110px; }
+    0% { visibility: visible; transform: translate(0px, 0px) scale(1.000, 1.000); border-radius: 22px; }
+    5.5% { visibility: visible; transform: translate(0px, 1px) scale(0.977, 0.978); border-radius: 24px; }
+    11% { visibility: visible; transform: translate(-2px, 4px) scale(0.923, 0.927); border-radius: 30px; }
+    22% { visibility: visible; transform: translate(-5px, 14px) scale(0.815, 0.825); border-radius: 50px; }
+    33% { visibility: visible; transform: translate(-9px, 26px) scale(0.684, 0.701); border-radius: 80px; }
+    44% { visibility: visible; transform: translate(-12px, 38px) scale(0.523, 0.547); border-radius: 110px; }
+    57% { visibility: visible; transform: translate(-9px, 30px) scale(0.384, 0.416); border-radius: 110px; }
+    70% { visibility: visible; transform: translate(-5px, 16px) scale(0.292, 0.328); border-radius: 110px; }
+    83% { visibility: visible; transform: translate(-2px, 6px) scale(0.245, 0.285); border-radius: 110px; }
+    100% { visibility: visible; transform: translate(0px, 0px) scale(0.230, 0.270); border-radius: 110px; }
 }
 @keyframes gallery-pour-rows-back {
     0%   { opacity: 1; filter: blur(0px); }
