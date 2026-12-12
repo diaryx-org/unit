@@ -109,6 +109,31 @@ pub fn Glass(
     }
 }
 
+/// Panes of [`Glass`] that flow into one another: its children, each a
+/// `Glass`, are one body of glass where Blitz draws them. Two that come
+/// within the theme's [`glass_meld`](crate::Shape::glass_meld) of each
+/// other join, a neck growing between them as between two drops, so a pane
+/// that slides toward another, or grows out from under it, pours into it
+/// and parts from it again. The body is frosted, tinted and shadowed as its
+/// first pane is styled, and a pane draws no edge of its own.
+///
+/// In a browser, a theme with no glass and a terminal, each pane is drawn
+/// as it would be alone.
+///
+/// The group only gathers its panes: it is a positioned box, and where
+/// each pane sits in it is the page's. A pane moved by a `transform`
+/// melds where it is drawn. No more than sixteen panes are joined.
+#[component]
+pub fn GlassGroup(
+    #[props(default)] class: String,
+    #[props(default)] style: String,
+    children: Element,
+) -> Element {
+    rsx! {
+        div { class: "unit-glass-group {class}", style: "{style}", {children} }
+    }
+}
+
 /// A rule between things.
 #[component]
 pub fn Divider() -> Element {

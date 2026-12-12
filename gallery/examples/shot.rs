@@ -10,27 +10,60 @@
 //! ```
 //!
 //! It needs a GPU, as the window does. What moves stands still, as under
-//! test.
+//! test, unless something is pressed: `UNIT_SHOT_PRESS` names an element
+//! (`[aria-label="More"]`) to press first, and the page is then drawn as it
+//! is `UNIT_SHOT_AFTER` seconds later (0.08, say: a change part-way), its
+//! motion running.
 
+use std::sync::Arc;
 use std::task::{Context, Waker};
 
 use anyrender::render_to_buffer;
 use anyrender_vello_gpu::VelloGpuImageRenderer;
+use atomic_refcell::AtomicRefCell;
 use blitz_dom::{Document, DocumentConfig};
+use blitz_traits::events::{
+    BlitzPointerEvent, BlitzPointerId, MouseEventButton, MouseEventButtons, PointerCoords,
+    PointerDetails, UiEvent,
+};
 use blitz_traits::shell::{ColorScheme, Viewport};
 use dioxus::prelude::*;
 use dioxus_native::DioxusDocument;
+use keyboard_types::Modifiers;
 
 #[derive(Props, Clone, PartialEq)]
 struct Window {
     width: f64,
     height: f64,
+    moving: bool,
+}
+
+/// A pointer at `x`, `y` in the window, the page scrolled down by `scrolled`.
+fn pointer(x: f32, y: f32, scrolled: f32, buttons: MouseEventButtons) -> BlitzPointerEvent {
+    BlitzPointerEvent {
+        id: BlitzPointerId::MOUSE,
+        is_primary: true,
+        coords: PointerCoords {
+            page_x: x,
+            page_y: y + scrolled,
+            screen_x: x,
+            screen_y: y,
+            client_x: x,
+            client_y: y,
+        },
+        button: MouseEventButton::Main,
+        buttons,
+        mods: Modifiers::empty(),
+        details: PointerDetails::default(),
+        element: Default::default(),
+        active_pointers: Arc::new(AtomicRefCell::new(Vec::new())),
+    }
 }
 
 #[allow(non_snake_case)]
 fn Sized(window: Window) -> Element {
     rsx! {
-        unit_gallery::GallerySized { width: window.width, height: window.height }
+        unit_gallery::GallerySized { width: window.width, height: window.height, moving: window.moving }
     }
 }
 
@@ -58,6 +91,7 @@ fn main() {
         Window {
             width: f64::from(width),
             height: f64::from(height),
+            moving: !env("UNIT_SHOT_PRESS").is_empty(),
         },
     );
     let mut doc = DioxusDocument::new(vdom, DocumentConfig::default());
@@ -94,6 +128,50 @@ fn main() {
         }
         drop(inner);
         settle(&mut doc);
+    }
+
+    // A press, and the page a moment after it.
+    let press = env("UNIT_SHOT_PRESS");
+    if !press.is_empty() {
+        let (x, y, scrolled) = {
+            let inner = doc.inner.borrow();
+            let node = inner
+                .query_selector(&press)
+                .ok()
+                .flatten()
+                .unwrap_or_else(|| panic!("nothing matches {press}"));
+            let r = inner.get_client_bounding_rect(node).unwrap();
+            (
+                (r.x + r.width / 2.0) as f32,
+                (r.y + r.height / 2.0) as f32,
+                inner.viewport_scroll().y as f32,
+            )
+        };
+        doc.handle_ui_event(UiEvent::PointerMove(pointer(
+            x,
+            y,
+            scrolled,
+            MouseEventButtons::None,
+        )));
+        doc.handle_ui_event(UiEvent::PointerDown(pointer(
+            x,
+            y,
+            scrolled,
+            MouseEventButtons::Primary,
+        )));
+        settle(&mut doc);
+        doc.handle_ui_event(UiEvent::PointerUp(pointer(
+            x,
+            y,
+            scrolled,
+            MouseEventButtons::None,
+        )));
+        settle(&mut doc);
+        let after: f64 = env("UNIT_SHOT_AFTER").parse().unwrap_or(10.0);
+        for _ in 0..3 {
+            Document::poll(&mut doc, Some(Context::from_waker(Waker::noop())));
+            doc.inner.borrow_mut().resolve(after);
+        }
     }
 
     let buffer = render_to_buffer::<VelloGpuImageRenderer, _>(

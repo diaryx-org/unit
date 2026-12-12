@@ -509,6 +509,9 @@ pub const CSS: &str = r#"
               -webkit-backdrop-filter: var(--unit-glass-filter); backdrop-filter: var(--unit-glass-filter);
               --blitz-glass: var(--unit-glass-lens); }
 .unit-glass-pill { border-radius: var(--unit-pill); }
+/* Panes that flow into one another where they near: Blitz draws a group's
+   panes as one body of glass (--blitz-glass-group), a browser each as it is. */
+.unit-glass-group { position: relative; --blitz-glass-group: var(--unit-glass-meld); }
 .unit-card-title { margin: 0 0 2px; font-family: var(--unit-heading-font); font-size: 1.08em; font-weight: 600; }
 .unit-divider { height: 1px; background: var(--unit-separator); margin: 4px 0; }
 .unit-form-row { display: flex; align-items: flex-start; gap: var(--unit-gap); }
