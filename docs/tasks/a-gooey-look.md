@@ -43,6 +43,16 @@ into a PNG to judge it by.
 (`--blitz-glass-group`, `Shape::glass_meld`): the gallery's bar pours a
 menu out of itself and its dock takes a button in, on the theme's own
 motion. `UNIT_SHOT_PRESS` and `UNIT_SHOT_AFTER` draw a moment part-way
-through. Still open from this note: the choice of a segmented control or a
+through.
+
+**And against a reference, 2026-12-11.** A recording of iOS 26's menu
+opening from a bar's button, stepped frame by frame: the button lights and
+swells under the finger, becomes a drop that falls from where it was with a
+tail back to it, round and tall, its rows blurred, then swells past the
+menu's size and settles; shut, the drop returns and joins the button as it
+comes back. The gallery's glass menu is drawn to match, in its own
+stylesheet for now (`gallery-pour`): keyframes that move, scale and round one
+pane, in a group with its button. It is not yet unit's own menus'. Still
+open from this note: the choice of a segmented control or a
 tab bar as a lens of glass that slides over its pane, which is one pane on
 another, not two side by side; and a body that stretches with its speed.

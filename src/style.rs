@@ -509,6 +509,10 @@ pub const CSS: &str = r#"
               -webkit-backdrop-filter: var(--unit-glass-filter); backdrop-filter: var(--unit-glass-filter);
               --blitz-glass: var(--unit-glass-lens); }
 .unit-glass-pill { border-radius: var(--unit-pill); }
+/* A pane that is pressed lights, and swells a little, while it is held. */
+.unit-glass-lights { transition: background-color var(--unit-motion-quick) var(--unit-ease),
+                                 transform var(--unit-motion-quick) var(--unit-ease); }
+.unit-glass-lights:active { background: var(--unit-glass-lit); transform: scale(1.12); }
 /* Panes that flow into one another where they near: Blitz draws a group's
    panes as one body of glass (--blitz-glass-group), a browser each as it is. */
 .unit-glass-group { position: relative; --blitz-glass-group: var(--unit-glass-meld); }
