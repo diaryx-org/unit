@@ -68,6 +68,8 @@ pub struct Palette {
     pub glass: &'static str,
     /// The line round a pane of glass, where a theme edges what floats.
     pub glass_edge: &'static str,
+    /// A pane of glass under a finger or the pointer's button: lit.
+    pub glass_lit: &'static str,
 }
 
 impl Palette {
@@ -95,6 +97,7 @@ impl Palette {
         shadow_soft: "rgba(0, 0, 0, 0.07)",
         glass: "rgba(255, 255, 255, 0.4)",
         glass_edge: "rgba(255, 255, 255, 0.6)",
+        glass_lit: "rgba(255, 255, 255, 0.85)",
     };
 
     pub const DARK: Palette = Palette {
@@ -121,6 +124,7 @@ impl Palette {
         shadow_soft: "rgba(0, 0, 0, 0.3)",
         glass: "rgba(44, 44, 48, 0.45)",
         glass_edge: "rgba(255, 255, 255, 0.14)",
+        glass_lit: "rgba(255, 255, 255, 0.4)",
     };
 
     /// [`Theme::soft`]'s light: Diaryx's warm paper and ink, its blue.
@@ -150,6 +154,7 @@ impl Palette {
         shadow_soft: "rgba(40, 36, 28, 0.06)",
         glass: "rgba(255, 252, 246, 0.4)",
         glass_edge: "rgba(255, 255, 255, 0.6)",
+        glass_lit: "rgba(255, 255, 255, 0.85)",
     };
 
     /// [`Theme::soft`]'s dark: warm greys, never black, and a light blue
@@ -179,6 +184,7 @@ impl Palette {
         shadow_soft: "rgba(0, 0, 0, 0.25)",
         glass: "rgba(48, 45, 42, 0.45)",
         glass_edge: "rgba(255, 255, 255, 0.14)",
+        glass_lit: "rgba(255, 255, 255, 0.4)",
     };
 
     /// [`Theme::sharp`]'s light: white, black ink, and rules in between.
@@ -206,6 +212,7 @@ impl Palette {
         shadow_soft: "rgba(0, 0, 0, 0)",
         glass: "#ffffff",
         glass_edge: "#111111",
+        glass_lit: "#f0f0f0",
     };
 
     /// [`Theme::sharp`]'s dark: the light turned over.
@@ -233,6 +240,7 @@ impl Palette {
         shadow_soft: "rgba(0, 0, 0, 0)",
         glass: "#0a0a0a",
         glass_edge: "#f2f2f2",
+        glass_lit: "#1e1e1e",
     };
 
     /// This palette with the system's accent, focus ring and selection.
@@ -243,7 +251,7 @@ impl Palette {
         self
     }
 
-    fn entries(&self) -> [(&'static str, &'static str); 23] {
+    fn entries(&self) -> [(&'static str, &'static str); 24] {
         [
             ("bg", self.bg),
             ("surface", self.surface),
@@ -268,6 +276,7 @@ impl Palette {
             ("shadow-soft", self.shadow_soft),
             ("glass", self.glass),
             ("glass-edge", self.glass_edge),
+            ("glass-lit", self.glass_lit),
         ]
     }
 }
@@ -844,6 +853,7 @@ impl Theme {
         // Nor anything seen through: a pane of glass is a surface there.
         s.push_str("  --unit-glass: var(--unit-surface);\n");
         s.push_str("  --unit-glass-edge: var(--unit-border);\n");
+        s.push_str("  --unit-glass-lit: var(--unit-control-hover);\n");
         s.push_str("  --unit-glass-filter: none;\n  --unit-glass-lens: none;\n");
         s.push_str("  --unit-glass-meld: none;\n");
         s.push_str("}\n");

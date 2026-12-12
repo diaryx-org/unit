@@ -11,9 +11,10 @@
 //!
 //! It needs a GPU, as the window does. What moves stands still, as under
 //! test, unless something is pressed: `UNIT_SHOT_PRESS` names an element
-//! (`[aria-label="More"]`) to press first, and the page is then drawn as it
-//! is `UNIT_SHOT_AFTER` seconds later (0.08, say: a change part-way), its
-//! motion running.
+//! (`[aria-label="More"]`) to press first, or several (`a then b`), each
+//! pressed once the last has settled, and the page is then drawn as it is
+//! `UNIT_SHOT_AFTER` seconds after the last (0.08, say: a change part-way),
+//! its motion running. With `UNIT_SHOT_HOLD` set the press is held, not let go.
 
 use std::sync::Arc;
 use std::task::{Context, Waker};
@@ -131,12 +132,22 @@ fn main() {
     }
 
     // A press, and the page a moment after it.
-    let press = env("UNIT_SHOT_PRESS");
-    if !press.is_empty() {
+    // Presses, one after another has settled, and the page a moment after the last.
+    let presses = env("UNIT_SHOT_PRESS");
+    let mut now = 0.0;
+    let at = |doc: &mut DioxusDocument, seconds: f64| {
+        for _ in 0..3 {
+            Document::poll(doc, Some(Context::from_waker(Waker::noop())));
+            doc.inner.borrow_mut().resolve(seconds);
+        }
+    };
+    let presses: Vec<&str> = presses.split(" then ").filter(|p| !p.is_empty()).collect();
+    for (i, press) in presses.iter().enumerate() {
+        let last = i + 1 == presses.len();
         let (x, y, scrolled) = {
             let inner = doc.inner.borrow();
             let node = inner
-                .query_selector(&press)
+                .query_selector(press)
                 .ok()
                 .flatten()
                 .unwrap_or_else(|| panic!("nothing matches {press}"));
@@ -147,31 +158,21 @@ fn main() {
                 inner.viewport_scroll().y as f32,
             )
         };
-        doc.handle_ui_event(UiEvent::PointerMove(pointer(
-            x,
-            y,
-            scrolled,
-            MouseEventButtons::None,
-        )));
-        doc.handle_ui_event(UiEvent::PointerDown(pointer(
-            x,
-            y,
-            scrolled,
-            MouseEventButtons::Primary,
-        )));
-        settle(&mut doc);
-        doc.handle_ui_event(UiEvent::PointerUp(pointer(
-            x,
-            y,
-            scrolled,
-            MouseEventButtons::None,
-        )));
-        settle(&mut doc);
-        let after: f64 = env("UNIT_SHOT_AFTER").parse().unwrap_or(10.0);
-        for _ in 0..3 {
-            Document::poll(&mut doc, Some(Context::from_waker(Waker::noop())));
-            doc.inner.borrow_mut().resolve(after);
+        let event = |buttons| pointer(x, y, scrolled, buttons);
+        doc.handle_ui_event(UiEvent::PointerMove(event(MouseEventButtons::None)));
+        doc.handle_ui_event(UiEvent::PointerDown(event(MouseEventButtons::Primary)));
+        at(&mut doc, now);
+        // `UNIT_SHOT_HOLD`: the last press is not let go.
+        if !last || env("UNIT_SHOT_HOLD").is_empty() {
+            doc.handle_ui_event(UiEvent::PointerUp(event(MouseEventButtons::None)));
+            at(&mut doc, now);
         }
+        now += if last {
+            env("UNIT_SHOT_AFTER").parse().unwrap_or(10.0)
+        } else {
+            10.0
+        };
+        at(&mut doc, now);
     }
 
     let buffer = render_to_buffer::<VelloGpuImageRenderer, _>(
