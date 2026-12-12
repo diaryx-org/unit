@@ -28,11 +28,24 @@
 <script type="module">
   import init from "./unit-gallery.js";
   const loading = document.getElementById("loading");
-  init({ module_or_path: "./unit-gallery_bg.wasm" }).catch((e) => {
-    // winit leaves `main` by throwing once its event loop is running.
-    if (String(e).includes("Using exceptions for control flow")) return;
-    loading.innerHTML = `The gallery could not start here: ${e}<br><a href="../">The gallery drawn by the browser</a>`;
-  });
+  const instead = `<br><a href="../">The gallery drawn by the browser</a>`;
+  // Blitz draws here through WebGL 2, and panics without it. A browser gives
+  // none with hardware acceleration off, on a blocked graphics driver, or for
+  // a while after its graphics process has crashed: say so, not a blank page.
+  const probe = document.createElement("canvas");
+  const gl = probe.getContext("webgl2");
+  if (!gl) {
+    loading.innerHTML = `This browser gave the page no WebGL 2 to draw with. If it has before, it may have
+      switched it off after a graphics crash: restart the browser, or see that hardware acceleration is on.${instead}`;
+  } else {
+    // Hand the context back: a page gets only so many.
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    init({ module_or_path: "./unit-gallery_bg.wasm" }).catch((e) => {
+      // winit leaves `main` by throwing once its event loop is running.
+      if (String(e).includes("Using exceptions for control flow")) return;
+      loading.innerHTML = `The gallery could not start here: ${e}${instead}`;
+    });
+  }
 </script>
 </body>
 </html>

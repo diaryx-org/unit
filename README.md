@@ -5,7 +5,7 @@ and on dioxus-native (Blitz), on a desktop and on a phone, and that assistive
 tech reads on each. It needs only `dioxus`, no renderer and no JavaScript.
 Every component, working, is at <https://diaryx-org.github.io/unit/>: the
 gallery built for the web from main. The same page as Blitz draws it, in a
-canvas (WebGPU, or WebGL), is at <https://diaryx-org.github.io/unit/blitz/>:
+canvas (through WebGL 2), is at <https://diaryx-org.github.io/unit/blitz/>:
 what a window shows, with what only Blitz draws, as glass bending the page
 at its rim. Its one face is Inter (`LICENSE-INTER`), since a browser lists no
 system fonts.
