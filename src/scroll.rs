@@ -24,6 +24,9 @@
 //! itself among them: a browser and Blitz both skip their own scrolling
 //! for a wheel event a handler cancelled.
 //!
+//! A view that carries a throw on reads the time with [`now`] and moves its
+//! [`Glide`] a frame at a time with [`frames`].
+//!
 //! [`ScrollBar`](crate::ScrollBar) draws a scroll's bar along either axis
 //! from the same model: [`Scroll::thumb`] is where its thumb is, and
 //! [`Scroll::offset_at`] the offset a thumb dragged somewhere stands for.
@@ -317,6 +320,14 @@ pub(crate) fn spring(x0: f64, v0: f64, dt: f64) -> (f64, f64) {
     let x = (x0 + (v0 + w * x0) * dt) * e;
     let v = (v0 - w * dt * (v0 + w * x0)) * e;
     (x, v)
+}
+
+pub use crate::components::viewer::frames;
+
+/// Milliseconds from a start of its own: the time a [`Tracker`] is given
+/// and a throw is timed by. The system's clock, or a browser's.
+pub fn now() -> f64 {
+    crate::components::viewer::now_ms().unwrap_or(0.0)
 }
 
 /// The finger's recent positions, for its speed when it lets go.

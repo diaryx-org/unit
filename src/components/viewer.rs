@@ -115,7 +115,7 @@ impl Photo {
 
 /// Milliseconds from a start of its own, for a finger's speed, a double tap
 /// and a frame's length: the system's clock, or a browser's.
-fn now_ms() -> Option<f64> {
+pub fn now_ms() -> Option<f64> {
     #[cfg(not(target_arch = "wasm32"))]
     {
         static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
@@ -192,8 +192,10 @@ impl Touches {
 
 /// Run `step` a frame at a time until it says nothing moves: on the host's
 /// sleep where it gave one, on a browser's frames in a browser, and with
-/// neither, to where it rests at once.
-fn frames(unit: Unit, mut running: Signal<bool>, step: impl Fn(f64) -> bool + 'static) {
+/// neither, to where it rests at once. `step` is given the milliseconds
+/// since the frame before. `running` is the caller's, and is true while the
+/// frames run: asked again meanwhile, nothing more is started.
+pub fn frames(unit: Unit, mut running: Signal<bool>, step: impl Fn(f64) -> bool + 'static) {
     if *running.peek() {
         return;
     }

@@ -6,15 +6,28 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- To the screen's edges where a browser lets a page reach them: one added to a
+     phone's Home Screen, which is told a safe area and draws under the status
+     bar. In a Safari tab the page is given the window between Safari's bars and
+     no more (a canvas made taller is not drawn past it, measured on iOS 26), and
+     Safari colors its bars from the page's own background, which the gallery
+     keeps as its theme's. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#f5f5f7" />
 <title>unit · gallery, drawn by Blitz</title>
 <meta name="description" content="unit's gallery laid out and drawn by Blitz in a canvas, as dioxus-native draws it in a window." />
 <style>
   /* Blitz appends its canvas to the body and sizes its surface to the
      canvas's CSS box, so the box is the whole page. */
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
-  body { background: #f5f5f7; }
-  @media (prefers-color-scheme: dark) { body { background: #1d1d1f; } }
+  /* The page behind the canvas is the gallery's own background, light or dark
+     as the gallery is shown (`__unitPage`, below): a phone's browser draws its
+     bars in it. */
+  body { background: var(--page-light, #f5f5f7); }
+  @media (prefers-color-scheme: dark) {
+    html:not([data-appearance="light"]) body { background: var(--page-dark, #1d1d1f); }
+  }
+  html[data-appearance="dark"] body { background: var(--page-dark, #1d1d1f); }
   /* Every touch is the gallery's own: left to the browser, a drag is taken
      for a scroll of the page after a few pixels and cancelled, so a slider
      stops under the finger and a list scrolls in fits; and a finger held
@@ -33,6 +46,102 @@
 <noscript>This gallery is compiled to WebAssembly, and needs JavaScript to start.</noscript>
 <script type="module">
   import init from "./unit-gallery.js";
+  const asked = new URLSearchParams(location.search);
+
+  // The canvas's size and the safe area inside it, for the gallery to tell unit
+  // (`CanvasWindow`): width, height, then the insets from the top round to the
+  // left. Read from a box padded by the browser's `env()` insets, which a
+  // script cannot read otherwise.
+  const edges = document.createElement("div");
+  edges.style.cssText = "position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;" +
+    "padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
+  document.body.append(edges);
+  const measure = () => {
+    const canvas = document.querySelector("canvas");
+    const pad = getComputedStyle(edges);
+    const px = (v) => parseFloat(v) || 0;
+    window.__unitWindow = [
+      canvas ? canvas.clientWidth : innerWidth,
+      canvas ? canvas.clientHeight : innerHeight,
+      px(pad.paddingTop), px(pad.paddingRight), px(pad.paddingBottom), px(pad.paddingLeft),
+    ];
+  };
+  measure();
+  addEventListener("resize", measure);
+  addEventListener("orientationchange", measure);
+  if (window.visualViewport) visualViewport.addEventListener("resize", measure);
+  // The canvas comes after the wasm starts, and a bar that slides away changes
+  // the insets with no event of its own.
+  setInterval(measure, 500);
+
+  // The gallery's background, by day and by night, and which it is shown in
+  // (`system`, `light` or `dark`): the page behind the canvas takes it, and so
+  // do a phone browser's bars, which are drawn in the page's color.
+  const dark = matchMedia("(prefers-color-scheme: dark)");
+  let page = null;
+  const paint = () => {
+    if (!page) return;
+    const [light, night, appearance] = page;
+    const root = document.documentElement;
+    root.style.setProperty("--page-light", light);
+    root.style.setProperty("--page-dark", night);
+    root.dataset.appearance = appearance;
+    const shown = appearance === "dark" || (appearance === "system" && dark.matches) ? night : light;
+    document.querySelector('meta[name="theme-color"]').setAttribute("content", shown);
+  };
+  window.__unitPage = (light, night, appearance) => {
+    page = [light, night, appearance];
+    paint();
+  };
+  dark.addEventListener("change", paint);
+
+  // `?debug`: what the browser sends the page, where its focus is and what it
+  // measures, written over the head of the window, for a phone with no console
+  // to read: taps, the hidden textarea a keyboard is raised through (winit's),
+  // the keyboard itself, by the visual viewport's height, and the window's size
+  // and safe area. With `&tell` each line also goes to the server the page came
+  // from (`/log?…`), to be read in its log.
+  if (asked.has("debug")) {
+    const log = document.createElement("pre");
+    log.style.cssText = "position:fixed;left:0;right:0;top:0;margin:0;padding:4px 6px;z-index:9;" +
+      "font:10px/1.25 ui-monospace,monospace;color:#0f0;background:rgba(0,0,0,.78);pointer-events:none;" +
+      "white-space:pre-wrap;max-height:45%;overflow:hidden";
+    document.body.append(log);
+    const lines = [];
+    const start = performance.now();
+    const where = () => {
+      const a = document.activeElement;
+      const area = document.querySelector("textarea[data-winit-ime]");
+      return `focus=${a ? a.tagName : "-"}${a && a.hasAttribute("data-winit-ime") ? "*" : ""} area=${area ? "yes" : "no"}` +
+        ` vv=${Math.round(visualViewport ? visualViewport.height : 0)}/${innerHeight}`;
+    };
+    const say = (what) => {
+      lines.push(`${Math.round(performance.now() - start)} ${what} ${where()}`);
+      if (asked.has("tell")) fetch("/log?" + encodeURIComponent(lines[lines.length - 1])).catch(() => {});
+      log.textContent = lines.slice(-16).join("\n");
+    };
+    for (const name of ["pointerdown", "pointerup", "pointercancel", "touchstart", "touchend", "touchcancel",
+                        "click", "focusin", "focusout"]) {
+      addEventListener(name, (e) => {
+        const t = e.target && e.target.tagName ? e.target.tagName : "?";
+        say(`${name}>${t}${e.pointerType ? ":" + e.pointerType : ""}${e.defaultPrevented ? " prevented" : ""}`);
+        // And once everything else has answered it.
+        if (name === "pointerup" || name === "touchend") setTimeout(() => say(` after ${name}`), 0);
+      }, true);
+    }
+    if (window.visualViewport) visualViewport.addEventListener("resize", () => say("viewport"));
+    say(`coarse=${matchMedia("(pointer: coarse)").matches} touch=${"ontouchend" in window}`);
+    // The window as the page measures it, once it has settled.
+    const sizes = () => {
+      measure();
+      const [w, h, t, r, b, l] = window.__unitWindow;
+      say(`canvas=${w}x${h} inner=${innerWidth}x${innerHeight} screen=${screen.width}x${screen.height}` +
+        ` safe t${t} r${r} b${b} l${l} page=${page ? page.join("/") : "-"}`);
+    };
+    setTimeout(sizes, 1500);
+    addEventListener("resize", () => setTimeout(sizes, 300));
+  }
+
   const loading = document.getElementById("loading");
   const instead = `<br><a href="../">The gallery drawn by the browser</a>`;
   // Blitz draws here through WebGL 2, and panics without it. A browser gives

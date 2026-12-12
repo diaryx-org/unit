@@ -156,6 +156,26 @@ fn Shown(
     size: Option<(f64, f64)>,
 ) -> Element {
     let shown = Theme::all().swap_remove(theme().min(Theme::all().len() - 1));
+    // In a browser's canvas, the page behind the canvas takes the gallery's
+    // background, by day and by night, and the appearance it is shown in: a
+    // phone's browser draws its own bars in the page's color
+    // (gallery/blitz/index.html).
+    #[cfg(all(feature = "native", target_arch = "wasm32"))]
+    {
+        use wasm_bindgen::JsCast;
+        let global = js_sys::global();
+        if let Some(page) = js_sys::Reflect::get(&global, &"__unitPage".into())
+            .ok()
+            .and_then(|f| f.dyn_into::<js_sys::Function>().ok())
+        {
+            let _ = page.call3(
+                &global,
+                &shown.light.bg.into(),
+                &shown.dark.bg.into(),
+                &appearance().attr().into(),
+            );
+        }
+    }
     rsx! {
         UnitRoot { appearance: appearance(), density: density(), accent, theme: shown, motion: motion(), class: "gallery",
             style { {GALLERY_CSS} }
@@ -179,6 +199,10 @@ fn Sized(size: Option<(f64, f64)>) -> Element {
         unit.set_viewport(w, h);
         return rsx! {};
     }
+    // In a browser's canvas the page says how large the window is and where
+    // its safe area lies (gallery/blitz/index.html).
+    #[cfg(all(feature = "native", target_arch = "wasm32"))]
+    return rsx! { CanvasWindow {} };
     #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
     {
         let window = use_hook(|| {
@@ -190,6 +214,52 @@ fn Sized(size: Option<(f64, f64)>) -> Element {
             return rsx! { WindowSize {} };
         }
     }
+    #[cfg(not(all(feature = "native", target_arch = "wasm32")))]
+    return rsx! {};
+}
+
+/// The canvas's size and the safe area inside it, as the page around the
+/// canvas measures them (`window.__unitWindow`: width, height, then the
+/// insets from the top round to the left), given to unit as they change. A
+/// phone's browser draws its own bars over a page that asks to reach the
+/// screen's edges, and says how far in they come.
+#[cfg(all(feature = "native", target_arch = "wasm32"))]
+#[component]
+fn CanvasWindow() -> Element {
+    let unit = use_unit();
+    let running = use_signal(|| false);
+    use_hook(move || {
+        let last = std::cell::Cell::new([0.0f64; 6]);
+        unit::scroll::frames(unit, running, move |_| {
+            let measured = js_sys::Reflect::get(&js_sys::global(), &"__unitWindow".into())
+                .ok()
+                .filter(|v| !v.is_undefined());
+            if let Some(measured) = measured {
+                let at = |i: u32| {
+                    js_sys::Reflect::get_u32(&measured, i)
+                        .ok()
+                        .and_then(|v| v.as_f64())
+                        .unwrap_or(0.0)
+                };
+                let now = [at(0), at(1), at(2), at(3), at(4), at(5)];
+                // Only what has changed: the gallery's own Phone and Keyboard
+                // set a safe area of their own, to be kept until the window's does.
+                if now != last.get() {
+                    last.set(now);
+                    if now[0] > 0.0 && now[1] > 0.0 {
+                        unit.set_viewport(now[0], now[1]);
+                    }
+                    unit.set_insets(Insets {
+                        top: now[2],
+                        right: now[3],
+                        bottom: now[4],
+                        left: now[5],
+                    });
+                }
+            }
+            true
+        });
+    });
     rsx! {}
 }
 
@@ -548,7 +618,15 @@ fn Page(
         })
         .collect();
 
+    // The page keeps clear of the window's safe area: its head starts below
+    // a status bar, its foot ends above a home indicator, and what it says
+    // over the top sits under the one.
+    let (safe, _) = unit.edges();
     rsx! {
+        style {
+            ".gallery {{ padding: {20.0 + safe.top}px {24.0 + safe.right}px {80.0 + safe.bottom}px {24.0 + safe.left}px; }} \
+             .gallery-last {{ top: {8.0 + safe.top}px; }}"
+        }
         Stack { gap: 16.0,
             Stack { axis: Axis::Horizontal, align: Align::Center, wrap: true,
                 Heading { level: 1, "unit" }
@@ -1110,29 +1188,94 @@ fn Scrolled() -> Element {
         use_signal(|| unit::scroll::Scroll::new((0.0, HEIGHT), (0.0, LINES as f64 * LINE)));
     // Where a finger or a held button last was, while it drags the lines.
     let mut dragging = use_signal(|| None::<f64>);
+    // The lines thrown: let go while moving, they go on, slowing, and spring
+    // back from an end they pass. A press stops them.
+    let unit = use_unit();
+    let tracker =
+        use_hook(|| std::rc::Rc::new(std::cell::RefCell::new(unit::scroll::Tracker::default())));
+    let mut glide = use_signal(|| None::<unit::scroll::Glide>);
+    let gliding = use_signal(|| false);
     let s = scroll();
     let top = -s.y;
+    let press = {
+        let tracker = tracker.clone();
+        move |e: PointerEvent| {
+            let y = e.client_coordinates().y;
+            glide.set(None);
+            tracker.borrow_mut().reset();
+            tracker.borrow_mut().push(unit::scroll::now(), y);
+            dragging.set(Some(y));
+        }
+    };
+    // The lines follow the pointer while it is held, wherever it goes.
+    let drag = {
+        let tracker = tracker.clone();
+        move |e: PointerEvent| {
+            let Some(was) = *dragging.peek() else {
+                return;
+            };
+            if e.held_buttons().is_empty() {
+                dragging.set(None);
+                return;
+            }
+            let y = e.client_coordinates().y;
+            tracker.borrow_mut().push(unit::scroll::now(), y);
+            dragging.set(Some(y));
+            let mut s = scroll.write();
+            s.y -= y - was;
+            s.clamp();
+        }
+    };
+    let release = {
+        let tracker = tracker.clone();
+        move || {
+            // Copies to write through: a signal is a handle.
+            let (mut dragging, mut glide) = (dragging, glide);
+            if dragging.peek().is_none() {
+                return;
+            }
+            dragging.set(None);
+            // The lines move against the finger.
+            let vel = -tracker.borrow().velocity(unit::scroll::now());
+            if vel == 0.0 {
+                return;
+            }
+            let s = *scroll.peek();
+            let (_, (min, max)) = s.range();
+            glide.set(Some(unit::scroll::Glide {
+                pos: s.y,
+                vel,
+                min,
+                max,
+            }));
+            unit::scroll::frames(unit, gliding, move |dt| {
+                let Some(mut g) = *glide.peek() else {
+                    return false;
+                };
+                let (mut scroll, mut glide) = (scroll, glide);
+                let moving = g.step(dt);
+                scroll.write().y = g.pos;
+                glide.set(moving.then_some(g));
+                moving
+            });
+        }
+    };
+    let (drag_over, release_over, release_cancel, release_leave, release_up) = (
+        drag.clone(),
+        release.clone(),
+        release.clone(),
+        release.clone(),
+        release.clone(),
+    );
+    let taking = if dragging().is_some() { "auto" } else { "none" };
     rsx! {
         div { class: "gallery-scrolled",
             // A finger here is the box's to scroll, not the page's.
             style: "position: relative; height: {HEIGHT}px; overflow: hidden; touch-action: none;",
-            onpointerdown: move |e: PointerEvent| dragging.set(Some(e.client_coordinates().y)),
-            onpointermove: move |e: PointerEvent| {
-                let Some(was) = *dragging.peek() else {
-                    return;
-                };
-                if e.held_buttons().is_empty() {
-                    dragging.set(None);
-                    return;
-                }
-                let y = e.client_coordinates().y;
-                dragging.set(Some(y));
-                let mut s = scroll.write();
-                s.y -= y - was;
-                s.clamp();
-            },
-            onpointerup: move |_| dragging.set(None),
-            onpointercancel: move |_| dragging.set(None),
+            onpointerdown: press,
+            onpointermove: drag,
+            onpointerup: move |_| release(),
+            onpointercancel: move |_| release_cancel(),
             onwheel: move |e: WheelEvent| {
                 // The box's own: the page under it does not scroll too.
                 e.prevent_default();
@@ -1152,6 +1295,15 @@ fn Scrolled() -> Element {
                     s.y = y;
                     s.clamp();
                 },
+            }
+            // While the lines are dragged, the window's pointer is the box's:
+            // a finger that leaves it goes on scrolling it.
+            div {
+                style: "position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 1000; touch-action: none; pointer-events: {taking};",
+                onpointermove: drag_over,
+                onpointerup: move |_| release_up(),
+                onpointercancel: move |_| release_over(),
+                onpointerleave: move |_| release_leave(),
             }
         }
     }
