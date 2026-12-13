@@ -34,8 +34,11 @@ pub fn NavBar(
 ) -> Element {
     let unit = use_unit();
     let (safe, _) = unit.edges();
+    // A menu one of its buttons opens stands clear of the bar.
+    let pane = crate::components::layout::use_pane(true);
     rsx! {
         div { class: "unit-navbar {class}", role: "toolbar", "aria-label": "{title}",
+            onmounted: move |e: MountedEvent| pane.mounted(e.data()),
             // The safe area above it is the style sheet's to place: inside a
             // bar that fills the edge, over one that floats.
             style: "--unit-safe-top: {safe.top}px; padding-left: {safe.left + 4.0}px; padding-right: {safe.right + 4.0}px",

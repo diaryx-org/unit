@@ -42,14 +42,26 @@ pub const CSS: &str = r#"
 .unit-item.danger { color: var(--unit-danger); }
 .unit-item.danger.hot { background: var(--unit-danger); color: var(--unit-accent-text); }
 .unit-item .unit-svg { flex: none; align-self: center; margin-right: 6px; }
+/* A dot of colour in an icon's place: a 10px circle in the icon's box. */
+.unit-item-dot { display: flex; flex: none; align-self: center; align-items: center; justify-content: center;
+                 width: 16px; height: 16px; margin-right: 6px; }
+.unit-item-dot > span { display: block; width: 10px; height: 10px; border-radius: 5px; }
+.unit-cell .unit-item-dot { width: 18px; height: 18px; margin-right: 0; }
+.unit-root[data-density="cell"] .unit-cell .unit-item-dot { display: none; }
 .unit-tick { width: 20px; flex: none; text-align: center; }
-.unit-label { flex: 1; }
+/* A label longer than the menu is wide is cut short. */
+.unit-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .unit-key { flex: none; padding-left: 18px; color: var(--unit-dim); }
 .unit-item.hot .unit-key { color: var(--unit-accent-text); }
 /* A tick and a submenu's arrow are icons in a column of their own: no gap after them. */
 .unit-tick .unit-svg, .unit-key .unit-svg { margin-right: 0; }
 .unit-sep { height: 9px; padding: 4px 10px; }
 .unit-item.unit-header { color: var(--unit-dim); font-size: 0.85em; font-weight: 600; }
+/* A submenu with no room beside its parent stands over it, from the row that
+   opened it down: it begins with that row's label, the way back, and the
+   parent under it is dimmed. */
+.unit-item.unit-menu-back { font-weight: 600; }
+.unit-menu.unit-under > .unit-menu-rows { opacity: 0.55; }
 .unit-rule { height: 1px; background: var(--unit-separator); }
 /* A palette: items side by side, each an icon over a short label, the
    height menu::Sizes says. A ticked one wears the selection's colour. */
@@ -62,7 +74,9 @@ pub const CSS: &str = r#"
 .unit-cell.danger { color: var(--unit-danger); }
 .unit-cell.hot { background: var(--unit-accent); color: var(--unit-accent-text); }
 .unit-cell.danger.hot { background: var(--unit-danger); }
-.unit-cell-label { display: block; max-width: 100%; padding: 0 3px; white-space: nowrap;
+/* A label too long for its cell is cut short inside it, with room either
+   side: two labels never touch. */
+.unit-cell-label { display: block; max-width: 100%; padding: 0 6px; white-space: nowrap;
                    overflow: hidden; text-overflow: ellipsis; }
 .unit-root[data-density="touch"] .unit-palette { height: 64px; }
 /* Words alone: an item's height, its cells a segmented choice. */
@@ -710,6 +724,82 @@ pub const CSS: &str = r#"
                           pointer-events: none; }
 .unit-toast.unit-leaving { animation: unit-sink var(--unit-motion-exit) var(--unit-ease-exit) forwards;
                            pointer-events: none; }
+
+/* A menu of glass pours: it leaves the control that opened it as a drop the
+   control's size, round, and swells into its place on the theme's own
+   spring, its rows coming clear as it does; shut, it draws back into the
+   control. Where it starts is the level's own (--unit-pour-*, layer.rs): the
+   move and the scale that draw it as the control's box, from its top left
+   corner, and the corners that make that box round. The whole of it is
+   drawn from the first frame: glass that fades shows nothing through it. */
+.unit-menu.unit-pours { animation: unit-pour-out var(--unit-motion-enter) var(--unit-ease); }
+/* Each level is in a box of its own the size of the overlay, which where
+   menus pour is a group of glass (as .unit-glass-group): the level, and
+   while it pours the shape of the control it opened out of, are one body,
+   joined by a neck where they near. The body draws no pane's own edge, so
+   the level's is drawn in it. */
+.unit-menu-body { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; }
+.unit-menu-body.unit-pours { --blitz-glass-group: var(--unit-glass-meld); }
+.unit-menu-edge { display: none; }
+.unit-menu.unit-pours { border-color: transparent; }
+.unit-menu.unit-pours > .unit-menu-edge { display: block; position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+                                          border: var(--unit-float-edge) solid var(--unit-float-line);
+                                          border-radius: inherit; pointer-events: none;
+                                          animation: unit-pour-rows var(--unit-motion-enter) linear; }
+/* The edge comes with the rows and goes with them: the drop has none. */
+.unit-menu.unit-pours.unit-leaving > .unit-menu-edge {
+    opacity: 0; animation: unit-pour-rows-in var(--unit-motion-exit) linear; }
+/* The control's shape: glass with no tint, on the control itself, there
+   while the level leaves it and drawn away into its middle once it has; and
+   back, for the level to return to. */
+.unit-menu-control { position: absolute; display: none; pointer-events: none; background: transparent;
+                     visibility: hidden; animation: unit-pour-part var(--unit-motion-enter) linear; }
+.unit-menu-body.unit-leaving > .unit-menu-control { animation: unit-pour-join var(--unit-motion-exit) linear; }
+@keyframes unit-pour-part {
+    0% { visibility: visible; transform: scale(1); }
+    12% { visibility: visible; transform: scale(1); }
+    40% { visibility: visible; transform: scale(0.001); }
+    100% { visibility: visible; transform: scale(0.001); }
+}
+@keyframes unit-pour-join {
+    0% { visibility: visible; transform: scale(0.001); }
+    40% { visibility: visible; transform: scale(0.001); }
+    100% { visibility: visible; transform: scale(1); }
+}
+.unit-menu.unit-pours > .unit-menu-rows { animation: unit-pour-rows var(--unit-motion-enter) linear; }
+/* Gone when its motion ends, whenever the page takes the drawing away. */
+.unit-menu.unit-pours.unit-leaving { visibility: hidden;
+                                     animation: unit-pour-in var(--unit-motion-exit) var(--unit-ease-exit); }
+.unit-menu.unit-pours.unit-leaving > .unit-menu-rows {
+    opacity: 0; animation: unit-pour-rows-in var(--unit-motion-exit) linear; }
+@keyframes unit-pour-out {
+    from { transform: translate(var(--unit-pour-x), var(--unit-pour-y)) scale(var(--unit-pour-sx), var(--unit-pour-sy));
+           border-radius: var(--unit-pour-rx) / var(--unit-pour-ry); }
+    to { transform: translate(0px, 0px) scale(1, 1);
+         border-radius: var(--unit-radius-large) / var(--unit-radius-large); }
+}
+@keyframes unit-pour-in {
+    from { visibility: visible; transform: translate(0px, 0px) scale(1, 1);
+           border-radius: var(--unit-radius-large) / var(--unit-radius-large); }
+    to { visibility: visible;
+         transform: translate(var(--unit-pour-x), var(--unit-pour-y)) scale(var(--unit-pour-sx), var(--unit-pour-sy));
+         border-radius: var(--unit-pour-rx) / var(--unit-pour-ry); }
+}
+/* The rows are a blur in the drop, and clear by the time it is the menu's
+   size, a third of the way through its spring. */
+@keyframes unit-pour-rows {
+    0% { opacity: 0; filter: blur(8px); }
+    12% { opacity: 0.15; filter: blur(8px); }
+    24% { opacity: 0.6; filter: blur(4px); }
+    36% { opacity: 1; filter: blur(0px); }
+    100% { opacity: 1; filter: blur(0px); }
+}
+@keyframes unit-pour-rows-in {
+    0% { opacity: 1; filter: blur(0px); }
+    30% { opacity: 0.2; filter: blur(6px); }
+    45% { opacity: 0; filter: blur(8px); }
+    100% { opacity: 0; filter: blur(8px); }
+}
 "#;
 
 #[cfg(test)]

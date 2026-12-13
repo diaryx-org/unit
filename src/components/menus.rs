@@ -14,8 +14,9 @@ use dioxus::prelude::*;
 use crate::components::button::{Variant, is_press};
 use crate::components::choice::{Orientation, arrow_step};
 use crate::components::hold::use_hold;
+use crate::components::layout::Pane;
 use crate::icon::{Icon, paths};
-use crate::menu::{Entry, Item};
+use crate::menu::{Entry, Item, Rect};
 use crate::unit::{Kind, Unit, use_focus, use_unit};
 
 /// Where the element an event is on starts, in the page: the pointer less
@@ -51,7 +52,21 @@ struct Opener {
     finger: CopyValue<bool>,
     /// The control's focus id, which the menu is read as opened by.
     owner: CopyValue<u64>,
+    /// The control's element, and its box in the window as the renderer
+    /// last gave it: what a menu opens under and pours out of.
+    mounted: CopyValue<Option<std::rc::Rc<MountedData>>>,
+    rect: CopyValue<Option<Rect>>,
+    /// Where the pointer was last seen on the control, in the window.
+    point: CopyValue<Option<(f64, f64)>>,
+    /// The pane of glass or the bar the control sits in, if it is in one,
+    /// and its box as the renderer last gave it.
+    pane: CopyValue<Option<Pane>>,
+    pane_rect: CopyValue<Option<Rect>>,
 }
+
+/// How far a menu stands off the control that opened it where both are
+/// glass, in CSS pixels: two panes at rest do not touch.
+pub const MENU_GAP: f64 = 8.0;
 
 impl Opener {
     fn new(unit: Unit) -> Self {
@@ -61,11 +76,72 @@ impl Opener {
             pressed: CopyValue::new(false),
             finger: CopyValue::new(false),
             owner: CopyValue::new(0),
+            mounted: CopyValue::new(None),
+            rect: CopyValue::new(None),
+            point: CopyValue::new(None),
+            pane: CopyValue::new(None),
+            pane_rect: CopyValue::new(None),
         }
     }
 
     fn seen(&self, e: &PointerEvent) {
         self.at.clone().set(Some(left_top(e)));
+        let p = e.client_coordinates();
+        self.point.clone().set(Some((p.x, p.y)));
+    }
+
+    /// Ask the renderer where the control is, which it answers after this
+    /// turn: when it is mounted, and as the pointer comes to it, so that it
+    /// is known by the time a press opens the menu.
+    fn measure(&self) {
+        let Some(mounted) = self.mounted.peek().clone() else {
+            return;
+        };
+        let mut rect = self.rect;
+        spawn(async move {
+            if let Ok(r) = mounted.get_client_rect().await
+                && r.size.width > 0.0
+                && r.size.height > 0.0
+            {
+                rect.set(Some((r.origin.x, r.origin.y, r.size.width, r.size.height)));
+            }
+        });
+        let Some(pane) = self.pane.peek().and_then(|p| p.element()) else {
+            return;
+        };
+        let mut rect = self.pane_rect;
+        spawn(async move {
+            if let Ok(r) = pane.get_client_rect().await {
+                rect.set(Some((r.origin.x, r.origin.y, r.size.width, r.size.height)));
+            }
+        });
+    }
+
+    /// The pane the control at `control` sits in, where that is a bar or a
+    /// pill round it: it holds the control, and is no more than twice its
+    /// height. A button in a tall panel of glass is not in one: its menu
+    /// opens under the button.
+    fn pane_of(&self, control: Rect) -> Option<Rect> {
+        let (x, y, w, h) = control;
+        let (px, py, pw, ph) = (*self.pane_rect.peek())?;
+        let holds =
+            px <= x + 1.0 && py <= y + 1.0 && px + pw >= x + w - 1.0 && py + ph >= y + h - 1.0;
+        (holds && ph <= 2.0 * h).then_some((px, py, pw, ph))
+    }
+
+    /// The control's box, where the renderer has given one that still
+    /// holds: the pointer was last seen inside it. The page may have
+    /// scrolled since it was asked for, and then the pointer was not.
+    fn placed(&self) -> Option<Rect> {
+        let (x, y, w, h) = (*self.rect.peek())?;
+        match *self.point.peek() {
+            Some((px, py)) => {
+                let inside =
+                    px >= x - 1.0 && px <= x + w + 1.0 && py >= y - 1.0 && py <= y + h + 1.0;
+                inside.then_some((x, y, w, h))
+            }
+            None => Some((x, y, w, h)),
+        }
     }
 
     /// Open `entries` under the control, `height` tall; with `first`, its
@@ -78,14 +154,50 @@ impl Opener {
         first: bool,
         pick: EventHandler<usize>,
     ) {
-        let (x, y) = self.at.peek().unwrap_or_else(|| {
-            let (w, h) = self.unit.layer.peek().viewport;
-            ((w / 2.0 - 80.0).max(4.0), (h / 3.0).max(4.0))
+        // The control's own box, where the renderer has said where it is;
+        // where the pointer found it to start, and a square of its height,
+        // where it has not.
+        let (x, y, w, h) = self.placed().unwrap_or_else(|| {
+            let (x, y) = self.at.peek().unwrap_or_else(|| {
+                let (w, h) = self.unit.layer.peek().viewport;
+                ((w / 2.0 - 80.0).max(4.0), (h / 3.0).max(4.0))
+            });
+            (x, y, height, height)
         });
-        let top = top.unwrap_or(y + height);
+        // Where the theme's floats are glass the menu stands a gap off the
+        // control, or off the pane it sits in, under it or over it.
+        let (top, above) = match top {
+            Some(top) => (top, h),
+            None if self.unit.pours() => {
+                let (_, cy, _, ch) = self.pane_of((x, y, w, h)).unwrap_or((x, y, w, h));
+                (cy + ch + MENU_GAP, ch + 2.0 * MENU_GAP)
+            }
+            None => (y + h, h),
+        };
         let owner = *self.owner.peek();
+        // What the menu pours out of: the button, with a control's corners,
+        // or the pane of glass that is its face, one that holds the button
+        // and little else, with the pane's.
+        let source = {
+            let theme = self.unit.theme.peek();
+            let metrics = theme.metrics(*self.unit.density.peek());
+            let pill = self.pane.peek().is_some_and(|p| p.pill());
+            match self.pane_of((x, y, w, h)) {
+                Some(face) if self.unit.pours() && face.2 <= 2.0 * w && face.3 <= 2.0 * h => {
+                    let round = if pill {
+                        face.3 / 2.0
+                    } else {
+                        metrics.radius_large
+                    };
+                    (face, round.min(face.2.min(face.3) / 2.0))
+                }
+                _ => ((x, y, w, h), metrics.radius.min(w.min(h) / 2.0)),
+            }
+        };
         self.unit
-            .open_menu_from(owner, entries, (x, top), height, move |i| pick.call(i));
+            .open_menu_from(owner, Some(source), entries, (x, top), above, move |i| {
+                pick.call(i)
+            });
         if first {
             self.unit.hot_first();
         }
@@ -102,7 +214,8 @@ pub fn MenuButton(
     onpick: EventHandler<usize>,
     #[props(default)] class: String,
     /// The button's height, in CSS pixels: how far below its top the menu
-    /// opens.
+    /// opens, until the renderer has said where the button is; the menu
+    /// then opens under the button's own bottom edge.
     #[props(default = 26.0)]
     height: f64,
     top: Option<f64>,
@@ -121,6 +234,8 @@ pub fn MenuButton(
 ) -> Element {
     let unit = use_unit();
     let opener = use_hook(|| Opener::new(unit));
+    let pane = try_consume_context::<Pane>();
+    opener.pane.clone().set(pane);
     let menu = entries.clone();
     let focus = use_focus(Kind::Button, move |key, _| {
         let open = is_press(key) || matches!(key, Key::Named(NamedKey::ArrowDown));
@@ -147,7 +262,14 @@ pub fn MenuButton(
             "aria-expanded": if expanded { "true" } else { "false" },
             "aria-label": label,
             tabindex: refuses_keys.then_some("-1"),
-            onpointerenter: move |e: PointerEvent| opener.seen(&e),
+            onmounted: move |e: MountedEvent| {
+                opener.mounted.clone().set(Some(e.data()));
+                opener.measure();
+            },
+            onpointerenter: move |e: PointerEvent| {
+                opener.seen(&e);
+                opener.measure();
+            },
             onpointermove: move |e: PointerEvent| opener.seen(&e),
             // Focus left where it was, as `Button`'s `refuses_keys` leaves it.
             onmousedown: move |e: MouseEvent| if refuses_keys { e.prevent_default() },
@@ -164,6 +286,7 @@ pub fn MenuButton(
                 // `mousedown` a cancelled press never sends, and its keys
                 // reach the page from there.
                 opener.seen(&e);
+                opener.measure();
                 // A finger may be setting off to scroll what the control is
                 // in, a toolbar say: the menu waits for its tap.
                 let finger = e.pointer_type() == "touch";

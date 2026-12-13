@@ -116,6 +116,10 @@ pub struct Unit {
     /// Where the finger now on a menu came down, in the window: `None` for
     /// a mouse, and for a finger that came down anywhere else.
     pub(crate) finger: CopyValue<Option<(f64, f64)>>,
+    /// The host's own limits on a menu's size, over the density's:
+    /// [`Sizes::tall`](crate::menu::Sizes::tall) and
+    /// [`Sizes::max_width`](crate::menu::Sizes::max_width).
+    menu_limits: CopyValue<(Option<f64>, Option<f64>)>,
 }
 
 impl PartialEq for Unit {
@@ -167,6 +171,7 @@ pub fn use_unit_provider(keys: Keys, activates: bool) -> Unit {
         timer: CopyValue::new(None),
         motion: CopyValue::new(MotionSetting::System),
         finger: CopyValue::new(None),
+        menu_limits: CopyValue::new((None, None)),
     });
     unit.keys.clone().set(keys);
     unit.activates.clone().set(activates);
@@ -205,6 +210,49 @@ impl Unit {
         if e.peek().1 != height {
             e.write().1 = height;
         }
+    }
+
+    /// How much of the page's room a menu may take before it scrolls, as a
+    /// share of the height left between the safe area and the keyboard
+    /// ([`Sizes::tall`](crate::menu::Sizes::tall)): `Some(0.7)` for menus
+    /// up to seven tenths of it, `Some(1.0)` for all of it, `None` for the
+    /// density's own, half of it under a finger and all of it under a
+    /// pointer. It holds for menus opened after.
+    pub fn set_menu_tall(&self, share: Option<f64>) {
+        self.menu_limits.clone().write().0 = share;
+    }
+
+    /// The widest a menu is drawn, in CSS pixels
+    /// ([`Sizes::max_width`](crate::menu::Sizes::max_width)), or `None` for
+    /// the density's own. It holds for menus opened after.
+    pub fn set_menu_width(&self, most: Option<f64>) {
+        self.menu_limits.clone().write().1 = most;
+    }
+
+    /// The sizes a menu opened now is laid out by: the density's, with the
+    /// host's limits ([`Unit::set_menu_tall`], [`Unit::set_menu_width`]).
+    pub fn menu_sizes(&self) -> crate::menu::Sizes {
+        use crate::menu::Sizes;
+        let mut sizes = match *self.density.peek() {
+            Density::Regular => Sizes::REGULAR,
+            Density::Touch => Sizes::TOUCH,
+            Density::Cell => Sizes::CELL,
+        };
+        let (tall, wide) = *self.menu_limits.peek();
+        if let Some(tall) = tall {
+            sizes.tall = tall.clamp(0.0, 1.0);
+        }
+        if let Some(wide) = wide {
+            sizes.max_width = wide;
+        }
+        sizes
+    }
+
+    /// Whether a menu pours out of what opened it and back into it: where
+    /// what floats is glass ([`Shape::glassy`](crate::Shape::glassy)), and
+    /// the page is not a terminal's cells.
+    pub(crate) fn pours(&self) -> bool {
+        self.theme.peek().shape.floats_glass() && *self.density.peek() != Density::Cell
     }
 
     /// The safe area, and the keyboard's height, as last set.

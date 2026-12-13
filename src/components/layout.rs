@@ -106,11 +106,53 @@ pub fn Glass(
     #[props(default)] style: String,
     children: Element,
 ) -> Element {
+    let pane = use_pane(pill);
     let pill = if pill { " unit-glass-pill" } else { "" };
     let lights = if lights { " unit-glass-lights" } else { "" };
     rsx! {
-        div { class: "unit-glass{pill}{lights} {class}", style: "{style}", {children} }
+        div { class: "unit-glass{pill}{lights} {class}", style: "{style}",
+            onmounted: move |e: MountedEvent| pane.mounted(e.data()),
+            {children}
+        }
     }
+}
+
+/// The pane a control sits in, a [`Glass`] or a bar, for what the control
+/// opens to stand clear of: a menu opens under the pane's edge, not the
+/// button's, so that two panes of glass do not touch.
+#[derive(Clone, Copy)]
+pub(crate) struct Pane {
+    element: CopyValue<Option<std::rc::Rc<MountedData>>>,
+    /// Whether it is round at its ends.
+    pill: CopyValue<bool>,
+}
+
+impl Pane {
+    pub(crate) fn mounted(&self, element: std::rc::Rc<MountedData>) {
+        self.element.clone().set(Some(element));
+    }
+
+    /// Whether the pane is round at its ends.
+    pub(crate) fn pill(&self) -> bool {
+        *self.pill.peek()
+    }
+
+    /// The pane's element, to ask the renderer where it is.
+    pub(crate) fn element(&self) -> Option<std::rc::Rc<MountedData>> {
+        self.element.peek().clone()
+    }
+}
+
+/// This component is a pane: what is under it finds it ([`Pane`]).
+pub(crate) fn use_pane(pill: bool) -> Pane {
+    let pane = use_context_provider(|| Pane {
+        element: CopyValue::new(None),
+        pill: CopyValue::new(pill),
+    });
+    if pane.pill() != pill {
+        pane.pill.clone().set(pill);
+    }
+    pane
 }
 
 /// Panes of [`Glass`] that flow into one another: its children, each a

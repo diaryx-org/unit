@@ -88,7 +88,7 @@ pub use components::layout::{
     Progress, Spacer, Stack, Text,
 };
 pub use components::list::{Accessory, Row, Section};
-pub use components::menus::{Chips, Choice, ContextMenu, MenuButton, Select, left_top};
+pub use components::menus::{Chips, Choice, ContextMenu, MENU_GAP, MenuButton, Select, left_top};
 pub use components::modal::{Modal, Placement};
 pub use components::navigation::{Breadcrumbs, Disclosure, ListBox, Tabs};
 pub use components::scrollbar::ScrollBar;

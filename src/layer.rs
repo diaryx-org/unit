@@ -28,7 +28,7 @@ use dioxus::prelude::*;
 use crate::actions::{ActionSheet, SheetAction};
 use crate::dialog::{Answer, Dialog, Field, FieldKey};
 use crate::icon::{Icon, Ink, paths};
-use crate::menu::{Entry, Level, Menu, Outcome, Sizes};
+use crate::menu::{Entry, Level, Menu, Outcome, Rect};
 use crate::unit::{Keys, Unit, next_id};
 
 /// How many levels deep a menu may go: the first and three submenus.
@@ -142,6 +142,11 @@ impl Unit {
     /// the height of the control it opened under, which it opens above
     /// instead where there is no room below. `pick` is given the chosen
     /// item's id, after the menu has closed.
+    ///
+    /// Where the theme's menus pour (its floats are glass), it pours out of
+    /// the control: taken to be `above` square, over `at`, as a bar's icon
+    /// button is, or with no `above` a row's height round the point itself,
+    /// a context menu's. [`Unit::open_menu_out_of`] names the control's box.
     pub fn open_menu(
         &self,
         entries: Vec<Entry>,
@@ -149,13 +154,31 @@ impl Unit {
         above: f64,
         pick: impl FnMut(usize) + 'static,
     ) {
-        self.open_menu_from(0, entries, at, above, pick);
+        self.open_menu_from(0, None, entries, at, above, pick);
     }
 
-    /// [`Unit::open_menu`], for the control `owner`.
+    /// [`Unit::open_menu`], out of the control whose box in the window is
+    /// `source` (left, top, width, height): where the theme's menus pour,
+    /// the menu leaves that box and goes back into it, parting from the
+    /// control's shape in glass, which is taken to be round at its ends.
+    pub fn open_menu_out_of(
+        &self,
+        source: Rect,
+        entries: Vec<Entry>,
+        at: (f64, f64),
+        above: f64,
+        pick: impl FnMut(usize) + 'static,
+    ) {
+        let round = source.2.min(source.3) / 2.0;
+        self.open_menu_from(0, Some((source, round)), entries, at, above, pick);
+    }
+
+    /// [`Unit::open_menu`], for the control `owner`, whose box and corners
+    /// are `source`.
     pub(crate) fn open_menu_from(
         &self,
         owner: u64,
+        source: Option<(Rect, f64)>,
         entries: Vec<Entry>,
         at: (f64, f64),
         above: f64,
@@ -169,14 +192,20 @@ impl Unit {
         } else {
             (1e5, 1e5)
         };
-        let sizes = match *self.density.peek() {
-            crate::Density::Regular => Sizes::REGULAR,
-            crate::Density::Touch => Sizes::TOUCH,
-            crate::Density::Cell => Sizes::CELL,
-        };
+        let sizes = self.menu_sizes();
         let (safe, keyboard) = self.edges();
         let clear = (safe.top, safe.bottom.max(keyboard));
         let menu = Menu::open_clear(entries, at, above, viewport, clear, sizes);
+        let menu = match source {
+            Some((source, round)) => menu.out_of(source).out_of_a_control(round),
+            // No control named: a guess at one, or a point, with no shape
+            // of its own to draw.
+            None if above > 0.0 => menu.out_of((at.0, at.1 - above, above, above)),
+            None => {
+                let drop = sizes.item;
+                menu.out_of((at.0 - drop / 2.0, at.1 - drop / 2.0, drop, drop))
+            }
+        };
         let mut w = l.write();
         // A new menu is drawn alone, not over the last one going.
         w.leaving = None;
@@ -453,6 +482,10 @@ fn LayerView(unit: Unit) -> Element {
     let levels: Vec<Option<Level>> = (0..LEVELS)
         .map(|i| l.menu.as_ref().and_then(|(m, _)| m.levels.get(i).cloned()))
         .collect();
+    // Which levels have a submenu standing over them.
+    let under: Vec<bool> = (0..LEVELS)
+        .map(|i| l.menu.as_ref().is_some_and(|(m, _)| m.under(i)))
+        .collect();
     let dialog = l.dialog.as_ref().map(|(d, _)| d.clone());
     let actions = l.actions.as_ref().map(|(a, _)| a.clone());
     let leaving: Vec<Option<Level>> = (0..LEVELS)
@@ -469,6 +502,7 @@ fn LayerView(unit: Unit) -> Element {
         .map(|(id, t, _)| (*id, t.clone(), l.leaving_toasts.contains(id)))
         .collect();
     drop(l);
+    let pours = unit.pours();
     let (safe, keyboard) = unit.edges();
     let toasts_bottom = safe.bottom.max(keyboard) + 16.0;
     let backdrop = if menu || dialog.is_some() || actions.is_some() {
@@ -551,12 +585,12 @@ fn LayerView(unit: Unit) -> Element {
                 },
             }
             for (depth, level) in levels.into_iter().enumerate() {
-                MenuLevel { key: "{depth}", unit, depth, level }
+                MenuLevel { key: "{depth}", unit, depth, level, pours, under: under[depth] }
             }
             // The menu just closed, going: after the live levels, so that
             // whatever looks for a menu finds the one open first.
             for (depth, level) in leaving.into_iter().enumerate() {
-                MenuLevel { key: "leaving-{depth}", unit, depth, level, leaving: true }
+                MenuLevel { key: "leaving-{depth}", unit, depth, level, pours, leaving: true }
             }
             DialogView { unit, dialog, top: safe.top, bottom: safe.bottom.max(keyboard) }
             ActionsView { unit, sheet: actions, bottom: safe.bottom }
@@ -570,6 +604,15 @@ fn LayerView(unit: Unit) -> Element {
     }
 }
 
+/// Which opening of a level is pouring into place, and when it will have:
+/// the clock's milliseconds ([`crate::scroll::now`]).
+type Until = CopyValue<(u64, f64)>;
+
+/// Whether a level is still pouring into place.
+fn pouring(until: Until) -> bool {
+    crate::scroll::now() < until.peek().1
+}
+
 /// One level of the open menu, or, `leaving`, of the menu just closed: a
 /// drawing going in its own motion that nothing reads and no pointer
 /// reaches.
@@ -578,7 +621,14 @@ fn MenuLevel(
     unit: Unit,
     depth: usize,
     level: Option<Level>,
+    /// Whether the theme's menus pour out of what opened them.
+    #[props(default)]
+    pours: bool,
     #[props(default)] leaving: bool,
+    /// Whether a submenu stands over it: it is dimmed, no row of it is
+    /// lit, and a press on it goes back to it.
+    #[props(default)]
+    under: bool,
 ) -> Element {
     // One template whether the level is open or not: Blitz does not lay out
     // an absolutely positioned element a later frame inserts, so this one is
@@ -590,8 +640,11 @@ fn MenuLevel(
     let (style, rows) = match &level {
         Some(l) => (
             format!(
-                "display: block; left: {}px; top: {}px; width: {}px",
-                l.left, l.top, l.width
+                "display: block; left: {}px; top: {}px; width: {}px{}",
+                l.left,
+                l.top,
+                l.width,
+                if pours { pour(l) } else { String::new() }
             ),
             Some((
                 l.opening,
@@ -611,18 +664,62 @@ fn MenuLevel(
                 -l.scroll,
                 l.view(),
                 l.entries.clone(),
-                l.hot,
+                // The row that opened a submenu standing over this level is
+                // under it: lit, it would show past the submenu's edge.
+                l.hot.filter(|_| !under),
                 l.cell,
+                l.back.clone(),
             )),
         ),
         None => ("display: none".to_string(), None),
     };
-    let (class, role) = if leaving {
-        ("unit-menu unit-leaving", "presentation")
-    } else {
-        ("unit-menu", "menu")
+    // A level that pours is drawn, as it starts, where the control or the row
+    // it opened out of is, and a renderer finds it there under the pointer
+    // that has just pressed that row: until it has reached its own place,
+    // two fifths of the way through its motion, its rows take no pointer.
+    let mut until = use_hook(|| CopyValue::new((u64::MAX, 0.0f64)));
+    if let Some(l) = level
+        .as_ref()
+        .filter(|l| pours && !leaving && until.peek().0 != l.opening)
+    {
+        let enter = unit
+            .theme
+            .peek()
+            .enter_ms(*unit.density.peek(), *unit.motion.peek());
+        until.set((l.opening, crate::scroll::now() + 0.4 * enter));
+    }
+    let (class, role) = match (leaving, pours, under) {
+        (true, true, _) => ("unit-menu unit-pours unit-leaving", "presentation"),
+        (true, false, _) => ("unit-menu unit-leaving", "presentation"),
+        (false, true, true) => ("unit-menu unit-pours unit-under", "menu"),
+        (false, true, false) => ("unit-menu unit-pours", "menu"),
+        (false, false, true) => ("unit-menu unit-under", "menu"),
+        (false, false, false) => ("unit-menu", "menu"),
+    };
+    // Which opening's way back the pointer came down on: its lift there
+    // goes back, and the lift of the press that opened the level, which
+    // finds the way back under it, does not.
+    let mut backing = use_hook(|| CopyValue::new(u64::MAX));
+    // The control a pouring level opened out of, drawn in glass where the
+    // control is, with nothing in it: the level and it are one body of glass
+    // (the group both are in), so the level leaves it by a neck, as a drop
+    // leaves the water it falls from, and comes back to it the same way.
+    // It is there only while the level pours.
+    let control = match level.as_ref().and_then(|l| Some((l.source?, l.round?))) {
+        Some(((x, y, w, h), round)) if pours => {
+            format!(
+                "display: block; left: {x}px; top: {y}px; width: {w}px; height: {h}px; border-radius: {round}px"
+            )
+        }
+        _ => "display: none".to_string(),
+    };
+    let body = match (pours, leaving) {
+        (true, true) => "unit-menu-body unit-pours unit-leaving",
+        (true, false) => "unit-menu-body unit-pours",
+        _ => "unit-menu-body",
     };
     rsx! {
+        div { class: body,
         div { class, role, style,
             "aria-hidden": if level.is_none() || leaving { "true" } else { "false" },
             onpointerdown: move |e: PointerEvent| {
@@ -634,6 +731,9 @@ fn MenuLevel(
                 unit.finger.clone().set(finger.then_some((at.x, at.y)));
                 let mut l = unit.layer;
                 if let Some((m, _)) = l.write().menu.as_mut() {
+                    // A press on a level a submenu stands over is the way
+                    // back to it, and chooses nothing.
+                    m.press_under(depth);
                     m.press();
                     // A finger holds the level, to scroll it (`Layer`).
                     if finger {
@@ -641,33 +741,113 @@ fn MenuLevel(
                     }
                 }
             },
-            for (opening, style, top, view, entries, hot, cell) in rows {
+            for (opening, style, top, view, entries, hot, cell, back) in rows {
                 div { key: "{opening}", class: "unit-menu-rows", style,
                     onwheel: move |e: WheelEvent| {
                         e.prevent_default();
                         e.stop_propagation();
+                        // The wheel's own way is up (`wheel_delta`); the rows'
+                        // scroll is how far down they have gone.
                         let (_, dy) = crate::scroll::wheel_delta(e.delta(), view);
                         let mut l = unit.layer;
                         if let Some((m, _)) = l.write().menu.as_mut() {
-                            m.wheel(depth, dy);
+                            m.wheel(depth, -dy);
                         }
                     },
                     div { style: "position: relative; top: {top}px",
+                        // A level standing over its parent begins with the
+                        // row that opened it, which it covers: the way back.
+                        if let Some(label) = back {
+                            div { class: "unit-item unit-menu-back", role: "menuitem",
+                                "aria-label": "Back from {label}",
+                                onpointerdown: move |_| backing.set(opening),
+                                onpointerup: move |e: PointerEvent| {
+                                    let pressed = std::mem::replace(&mut *backing.write(), u64::MAX);
+                                    if unit.strayed(&e) || pouring(until) || pressed != opening {
+                                        return;
+                                    }
+                                    e.stop_propagation();
+                                    let mut l = unit.layer;
+                                    if let Some((m, _)) = l.write().menu.as_mut() {
+                                        m.back(depth);
+                                    }
+                                },
+                                span { class: "unit-tick", "aria-hidden": "true",
+                                    Icon { d: paths::CHEVRON_LEFT, size: 14.0 }
+                                }
+                                span { class: "unit-label", span { "{label}" } }
+                                span { class: "unit-key" }
+                            }
+                        }
                         for (i, entry) in entries.iter().enumerate() {
-                            {entry_view(unit, depth, i, entry, (hot == Some(i)).then_some(cell))}
+                            {entry_view(unit, depth, i, entry, (hot == Some(i)).then_some(cell), until, under)}
                         }
                     }
                 }
             }
+            // The level's edge, where it is one of a body of glass, which
+            // draws no pane's own.
+            div { class: "unit-menu-edge", "aria-hidden": "true" }
+        }
+        div { class: "unit-menu-control", style: control, "aria-hidden": "true" }
         }
     }
 }
 
+/// Where a level that pours starts from and goes back to, as the custom
+/// properties its keyframes are written in (`unit-pour-out`, `style.rs`):
+/// the move and the scale, from its own top left corner, that draw it as the
+/// box it opened out of ([`Level::source`]), and the corners that make that
+/// box the shape of what it opened out of: a control's corners
+/// ([`Level::round`]), or a drop, round at its ends.
+fn pour(level: &Level) -> String {
+    let Some((mut x, mut y, mut w, mut h)) = level.source else {
+        return String::new();
+    };
+    let pill = w.min(h) / 2.0;
+    let round = level.round.unwrap_or(pill).min(pill).max(0.5);
+    // A pane of a body of glass has one radius for its corners, the smaller
+    // of each corner's two, scaled as its area is (Blitz's glass.rs): a box
+    // scaled more one way than the other is squarer there than its corners
+    // ask. Corners short of a pill's ask for more, by as much; a pill's
+    // have no more to ask for, so a level out of a pill starts a little
+    // inside it, where its corners do not show past the control's own shape.
+    if level.round.is_some() && round >= pill - 0.5 {
+        let inset = 0.07 * w.min(h);
+        (x, y, w, h) = (x + inset, y + inset, w - 2.0 * inset, h - 2.0 * inset);
+    }
+    let (wide, tall) = (level.width.max(1.0), level.shown().max(1.0));
+    // Never nothing: a box scaled to nothing has no way back.
+    let (sx, sy) = ((w / wide).clamp(0.02, 1.0), (h / tall).clamp(0.02, 1.0));
+    let more = (sx.max(sy) / sx.min(sy)).sqrt().min(pill / round).max(1.0);
+    format!(
+        "; --unit-pour-x: {:.2}px; --unit-pour-y: {:.2}px; --unit-pour-sx: {:.4}; --unit-pour-sy: {:.4}; \
+         --unit-pour-rx: {:.2}px; --unit-pour-ry: {:.2}px",
+        x - level.left,
+        y - level.top,
+        sx,
+        sy,
+        round * more / sx,
+        round * more / sy,
+    )
+}
+
 /// Entry `i` of level `depth`; `lit` where it is highlighted, with which
 /// of a palette's cells is.
-fn entry_view(unit: Unit, depth: usize, i: usize, entry: &Entry, lit: Option<usize>) -> Element {
+///
+/// `until` is when its level has poured into place ([`MenuLevel`]): before
+/// then the pointer does nothing to it.
+fn entry_view(
+    unit: Unit,
+    depth: usize,
+    i: usize,
+    entry: &Entry,
+    lit: Option<usize>,
+    until: Until,
+    under: bool,
+) -> Element {
     if let Entry::Palette(items) = entry {
-        return palette_view(unit, depth, i, items, lit);
+        return palette_view(unit, depth, i, items, lit, until, under);
     }
     let hot = lit.is_some();
     let light = move || {
@@ -688,18 +868,18 @@ fn entry_view(unit: Unit, depth: usize, i: usize, entry: &Entry, lit: Option<usi
     // scrolling, or about to: it lights the row it comes down on, until it
     // moves off (`Menu::finger_move`).
     let hover = move |e: PointerEvent| {
-        if e.pointer_type() != "touch" {
+        if e.pointer_type() != "touch" && !pouring(until) && !under {
             light();
         }
     };
     let press = move |e: PointerEvent| {
-        if e.pointer_type() == "touch" {
+        if e.pointer_type() == "touch" && !pouring(until) && !under {
             light();
         }
     };
     let release = move |e: PointerEvent| {
         // A finger that moved was scrolling: the lift is the layer's.
-        if unit.strayed(&e) {
+        if unit.strayed(&e) || pouring(until) {
             return;
         }
         e.stop_propagation();
@@ -726,7 +906,7 @@ fn entry_view(unit: Unit, depth: usize, i: usize, entry: &Entry, lit: Option<usi
         Entry::Header(label) => rsx! {
             div { class: "unit-item unit-header", role: "presentation",
                 span { class: "unit-tick" }
-                span { class: "unit-label", "{label}" }
+                span { class: "unit-label", span { "{label}" } }
             }
         },
         Entry::Item(item) => {
@@ -751,10 +931,14 @@ fn entry_view(unit: Unit, depth: usize, i: usize, entry: &Entry, lit: Option<usi
                     span { class: "unit-tick", "aria-hidden": "true",
                         if item.checked { Icon { d: paths::CHECK, size: 14.0 } }
                     }
-                    if let Some(d) = item.icon {
+                    if let Some(colour) = &item.dot {
+                        span { class: "unit-item-dot", "aria-hidden": "true",
+                            span { style: "background: {colour}" }
+                        }
+                    } else if let Some(d) = item.icon {
                         Icon { d, ink, size: 16.0 }
                     }
-                    span { class: "unit-label", "{item.label}" }
+                    span { class: "unit-label", span { "{item.label}" } }
                     span { class: "unit-key", "aria-hidden": "true", "{shortcut}" }
                 }
             }
@@ -765,7 +949,7 @@ fn entry_view(unit: Unit, depth: usize, i: usize, entry: &Entry, lit: Option<usi
                 "aria-label": "{label}",
                 onpointermove: hover, onpointerup: release,
                 span { class: "unit-tick" }
-                span { class: "unit-label", "{label}" }
+                span { class: "unit-label", span { "{label}" } }
                 span { class: "unit-key", "aria-hidden": "true",
                     Icon { d: paths::CHEVRON_RIGHT, size: 14.0 }
                 }
@@ -783,9 +967,11 @@ fn palette_view(
     i: usize,
     items: &[crate::menu::Item],
     lit: Option<usize>,
+    until: Until,
+    under: bool,
 ) -> Element {
     // Words alone, with no icons: a row's height, a segmented choice.
-    let plain = items.iter().all(|i| i.icon.is_none());
+    let plain = items.iter().all(|i| !i.marked());
     let cells = items.iter().cloned().enumerate().map(|(cell, item)| {
         let hot = lit == Some(cell);
         let light = move || {
@@ -803,17 +989,17 @@ fn palette_view(
             }
         };
         let hover = move |e: PointerEvent| {
-            if e.pointer_type() != "touch" {
+            if e.pointer_type() != "touch" && !pouring(until) && !under {
                 light();
             }
         };
         let press = move |e: PointerEvent| {
-            if e.pointer_type() == "touch" {
+            if e.pointer_type() == "touch" && !pouring(until) && !under {
                 light();
             }
         };
         let release = move |e: PointerEvent| {
-            if unit.strayed(&e) {
+            if unit.strayed(&e) || pouring(until) {
                 return;
             }
             e.stop_propagation();
@@ -850,7 +1036,11 @@ fn palette_view(
                 "aria-disabled": (!item.enabled).then_some("true"),
                 "aria-label": "{item.label}",
                 onpointerdown: press, onpointermove: hover, onpointerup: release,
-                if let Some(d) = item.icon {
+                if let Some(colour) = &item.dot {
+                    span { class: "unit-item-dot", "aria-hidden": "true",
+                        span { style: "background: {colour}" }
+                    }
+                } else if let Some(d) = item.icon {
                     Icon { d, ink, size: 18.0 }
                 }
                 span { class: "unit-cell-label", "aria-hidden": "true", "{item.label}" }

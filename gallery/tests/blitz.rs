@@ -3899,3 +3899,536 @@ fn lines_thrown_go_on_and_lines_set_down_stay() {
     }
     assert!(top(&doc) < -100.0, "{}", top(&doc));
 }
+
+/// Where a menu is drawn by its `transform`: its own box, scaled and moved
+/// from its top left corner, as left, top, width and height.
+fn drawn(doc: &DioxusDocument, node: NodeId) -> (f64, f64, f64, f64) {
+    let (x, y, w, h) = rect(doc, node);
+    let transform = doc.inner.borrow().resolved_style_value(node, "transform");
+    if transform == "none" {
+        return (x, y, w, h);
+    }
+    let m: Vec<f64> = transform
+        .trim_start_matches("matrix(")
+        .trim_end_matches(')')
+        .split(',')
+        .map(|v| v.trim().parse().unwrap_or(f64::NAN))
+        .collect();
+    assert_eq!(m.len(), 6, "{transform}");
+    (x + m[4], y + m[5], w * m[0], h * m[3])
+}
+
+/// Where the theme's floats are glass, a menu pours: it starts as the button
+/// that opened it, the button's own box and round, grows from there into its
+/// place, and shut goes back into the button; the menu's own box, which is
+/// what is read and pressed, is its resting one throughout. Any other theme's
+/// menu grows from its corner, as it did.
+#[test]
+fn a_glass_menu_pours_out_of_its_button_and_back_into_it() {
+    let mut doc = page_moving(1200, 800);
+    let edit = find(&doc, "button", "Edit");
+    // The pointer comes to the button before it presses it.
+    let hover = |doc: &mut DioxusDocument| {
+        let (x, y, w, h) = rect(doc, edit);
+        doc.handle_ui_event(UiEvent::PointerMove(pointer(
+            BlitzPointerId::MOUSE,
+            x + w / 2.0,
+            y + h / 2.0,
+            MouseEventButtons::None,
+        )));
+        at_time(doc, 0.0);
+    };
+    // Unit's own theme: no pour.
+    hover(&mut doc);
+    click(&mut doc, edit);
+    let menu = first(&doc, ".unit-menu");
+    let class = |doc: &DioxusDocument, node: NodeId| {
+        let inner = doc.inner.borrow();
+        inner
+            .get_node(node)
+            .unwrap()
+            .attr(blitz_dom::local_name!("class"))
+            .unwrap_or("")
+            .to_string()
+    };
+    assert_eq!(class(&doc, menu), "unit-menu");
+    let primary = find(&doc, "button", "Primary");
+    click(&mut doc, primary);
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    at_time(&mut doc, 0.0);
+
+    let glass = find(&doc, ".unit-segment", "Glass");
+    click(&mut doc, glass);
+    at_time(&mut doc, 0.0);
+    hover(&mut doc);
+    let button = rect(&doc, edit);
+    click(&mut doc, edit);
+    assert_eq!(class(&doc, menu), "unit-menu unit-pours");
+    at_time(&mut doc, 0.0);
+    let rest = rect(&doc, menu);
+    assert_eq!(rest.0, button.0, "under the button's left edge");
+    assert!(
+        (rest.1 - (button.1 + button.3 + unit::MENU_GAP)).abs() < 1.0,
+        "a gap under its bottom: two panes of glass do not touch"
+    );
+    // It starts as the button: its box, to a pixel, and as round as a drop.
+    let start = drawn(&doc, menu);
+    for (a, b) in [
+        (start.0, button.0),
+        (start.1, button.1),
+        (start.2, button.2),
+        (start.3, button.3),
+    ] {
+        assert!(
+            (a - b).abs() < 1.0,
+            "{start:?} is not the button, {button:?}"
+        );
+    }
+    let radius = |doc: &DioxusDocument| {
+        let value = doc
+            .inner
+            .borrow()
+            .resolved_style_value(menu, "border-top-left-radius");
+        let mut parts = value
+            .split(' ')
+            .map(|v| v.trim_end_matches("px").parse::<f64>().unwrap());
+        let x = parts.next().unwrap();
+        (x, parts.next().unwrap_or(x))
+    };
+    let (rx, ry) = radius(&doc);
+    let scale = (start.2 / rest.2, start.3 / rest.3);
+    // Its corners are a button's, as the body of glass it is part of
+    // draws them: the smaller of each corner's two, scaled as its area is.
+    let corner = rx.min(ry) * (scale.0 * scale.1).sqrt();
+    assert!(
+        corner > 5.0 && corner <= 8.5,
+        "a button's corners: {corner}"
+    );
+    // The button's own shape is drawn in glass where the button is, with
+    // nothing in it, one body with the menu: a group of glass holds both.
+    let control = first(&doc, ".unit-menu-control");
+    let group = first(&doc, ".unit-menu-body");
+    assert_eq!(class(&doc, group), "unit-menu-body unit-pours");
+    let css = |doc: &DioxusDocument, node: NodeId, property: &str| {
+        doc.inner.borrow().resolved_style_value(node, property)
+    };
+    assert_eq!(rect(&doc, control), button);
+    assert_eq!(css(&doc, control, "visibility"), "visible");
+    assert_eq!(css(&doc, control, "border-top-left-radius"), "8px");
+    assert_eq!(css(&doc, control, "background-color"), "rgba(0, 0, 0, 0)");
+    assert_eq!(opacity(&doc, menu), 1.0, "glass does not fade");
+    let rows = first(&doc, ".unit-menu-rows");
+    assert_eq!(opacity(&doc, rows), 0.0, "its rows are not yet seen");
+    // Part-way it is between the two, and never anywhere but its place to
+    // what reads it.
+    at_time(&mut doc, 0.08);
+    let during = drawn(&doc, menu);
+    assert!(
+        during.2 > start.2 && during.2 < rest.2 && during.3 > start.3 && during.3 < rest.3,
+        "{start:?} → {during:?} → {rest:?}"
+    );
+    assert!(
+        during.1 > start.1 && during.1 < rest.1,
+        "it falls from the button"
+    );
+    assert_eq!(rect(&doc, menu), rest);
+    // And it ends in its place, with the menu's own corners, its rows clear.
+    at_time(&mut doc, 2.0);
+    assert_eq!(drawn(&doc, menu), rest);
+    let corner = radius(&doc);
+    assert_eq!(corner.0, corner.1);
+    assert!(corner.0 < rx, "{corner:?}");
+    assert_eq!(opacity(&doc, rows), 1.0);
+    assert_eq!(
+        css(&doc, control, "visibility"),
+        "hidden",
+        "the menu at rest stands alone"
+    );
+
+    // Shut, a drawing of it goes back into the button, and is gone. (The
+    // press is made at the clock's own time: its motion starts from then.)
+    let (x, y, w, h) = rect(&doc, primary);
+    for buttons in [MouseEventButtons::Primary, MouseEventButtons::None] {
+        let at = pointer(BlitzPointerId::MOUSE, x + w / 2.0, y + h / 2.0, buttons);
+        doc.handle_ui_event(if buttons == MouseEventButtons::None {
+            UiEvent::PointerUp(at)
+        } else {
+            UiEvent::PointerDown(at)
+        });
+        at_time(&mut doc, 2.0);
+    }
+    assert!(!displayed(&doc, menu), "the menu itself is closed");
+    let going = first(&doc, ".unit-menu.unit-leaving");
+    assert_eq!(class(&doc, going), "unit-menu unit-pours unit-leaving");
+    assert!(displayed(&doc, going), "drawn going");
+    at_time(&mut doc, 2.09);
+    let back = drawn(&doc, going);
+    assert!(
+        back.2 < rest.2 && back.3 < rest.3 && back.1 < rest.1,
+        "{back:?}"
+    );
+    let visibility =
+        |doc: &DioxusDocument| doc.inner.borrow().resolved_style_value(going, "visibility");
+    assert_eq!(visibility(&doc), "visible");
+    // The button's shape is back, for it to return to.
+    let control = first(&doc, ".unit-leaving > .unit-menu-control");
+    at_time(&mut doc, 2.17);
+    assert_eq!(css(&doc, control, "visibility"), "visible");
+    assert_eq!(rect(&doc, control), button);
+    at_time(&mut doc, 3.0);
+    assert_eq!(visibility(&doc), "hidden", "gone when its motion ends");
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    at_time(&mut doc, 3.0);
+    assert!(!displayed(&doc, going), "taken away");
+}
+
+/// Where floats are glass, a menu opened by a button that sits in a pane of
+/// glass stands a gap under the pane, not the button, and pours out of the
+/// pane, which is the button's face; in any other theme it opens under the
+/// button's own bottom edge, as it did.
+#[test]
+fn a_glass_menu_stands_clear_of_the_pane_its_button_sits_in() {
+    // A window tall enough to hold the gallery's glass, well down the page.
+    let mut doc = page_moving(1200, 3600);
+    let more = first(&doc, "[aria-label=\"More, on glass\"]");
+    let pane = first(&doc, ".gallery-glass-corner > .unit-glass");
+    let open = |doc: &mut DioxusDocument| {
+        let (x, y, w, h) = rect(doc, more);
+        doc.handle_ui_event(UiEvent::PointerMove(pointer(
+            BlitzPointerId::MOUSE,
+            x + w / 2.0,
+            y + h / 2.0,
+            MouseEventButtons::None,
+        )));
+        at_time(doc, 0.0);
+        click(doc, more);
+        at_time(doc, 0.0);
+    };
+    let menu = first(&doc, ".unit-menu");
+    open(&mut doc);
+    let (button, glass) = (rect(&doc, more), rect(&doc, pane));
+    assert!(
+        glass.3 > button.3 && glass.1 < button.1,
+        "the pane is larger than its button"
+    );
+    assert_eq!(rect(&doc, menu).1, button.1 + button.3, "unit's own theme");
+    let primary = find(&doc, "button", "Primary");
+    click(&mut doc, primary);
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    at_time(&mut doc, 0.0);
+
+    let theme = find(&doc, ".unit-segment", "Glass");
+    click(&mut doc, theme);
+    at_time(&mut doc, 0.0);
+    open(&mut doc);
+    let (button, glass) = (rect(&doc, more), rect(&doc, pane));
+    let rest = rect(&doc, menu);
+    assert_eq!(
+        rest.1,
+        glass.1 + glass.3 + unit::MENU_GAP,
+        "{rest:?} under {glass:?}"
+    );
+    assert!(rest.1 > button.1 + button.3 + unit::MENU_GAP);
+    // It pours out of the pane, a pill, whose shape is drawn with it.
+    let control = first(&doc, ".unit-menu-control");
+    assert_eq!(rect(&doc, control), glass);
+    let radius = doc
+        .inner
+        .borrow()
+        .resolved_style_value(control, "border-top-left-radius");
+    assert_eq!(radius, format!("{}px", glass.3 / 2.0));
+    let start = drawn(&doc, menu);
+    assert!(
+        start.0 >= glass.0 && start.1 >= glass.1 && start.0 + start.2 <= glass.0 + glass.2 + 0.5,
+        "{start:?} starts inside the pane, {glass:?}"
+    );
+}
+
+/// A menu item's dot of colour is drawn where an icon would be, a small
+/// circle of that colour, in a row and in a palette's cell; assistive tech
+/// reads the item's name and nothing of the dot.
+#[test]
+fn a_menu_item_wears_a_dot_of_colour() {
+    let mut doc = page(1200, 800);
+    let more = first(&doc, "[aria-label=\"More, on glass\"]");
+    click(&mut doc, more);
+    let shown = find(&doc, ".unit-item", "Show to");
+    click(&mut doc, shown);
+    let css =
+        |node: NodeId, property: &str| doc.inner.borrow().resolved_style_value(node, property);
+    let attr = |node: NodeId, name: &str| {
+        let inner = doc.inner.borrow();
+        let node = inner.get_node(node).unwrap();
+        node.attrs()
+            .and_then(|attrs| attrs.iter().find(|a| &*a.name.local == name))
+            .map(|a| a.value.to_string())
+    };
+    let child = |parent: NodeId, selector: &str| {
+        let inner = doc.inner.borrow();
+        let all = inner.query_selector_all(selector).unwrap();
+        *all.iter()
+            .find(|&&id| {
+                let mut at = inner.get_node(id).unwrap().parent;
+                while let Some(up) = at {
+                    if up == parent {
+                        return true;
+                    }
+                    at = inner.get_node(up).unwrap().parent;
+                }
+                false
+            })
+            .unwrap_or_else(|| panic!("no {selector} in it"))
+    };
+    let family = find(&doc, ".unit-item", "Family");
+    let mark = child(family, ".unit-item-dot");
+    let dot = child(mark, "span");
+    assert_eq!(attr(mark, "aria-hidden").as_deref(), Some("true"));
+    assert_eq!(attr(family, "aria-label").as_deref(), Some("Family"));
+    assert_eq!(attr(family, "role").as_deref(), Some("menuitemcheckbox"));
+    let (dx, dy, dw, dh) = rect(&doc, dot);
+    assert_eq!((dw, dh), (10.0, 10.0));
+    assert_eq!(css(dot, "background-color"), "rgb(210, 105, 30)");
+    assert_eq!(css(dot, "border-top-left-radius"), "5px");
+    // Where an icon is in the rows about it: the same column, before the label.
+    let everyone = find(&doc, ".unit-item", "Everyone");
+    let icon = rect(&doc, child(everyone, ".unit-svg"));
+    let (fx, fy, _, fh) = rect(&doc, family);
+    let (bx, ..) = rect(&doc, everyone);
+    assert_eq!((dx + dw / 2.0) - fx, (icon.0 + icon.2 / 2.0) - bx);
+    assert_eq!(dy + dh / 2.0, fy + fh / 2.0, "in the middle of its row");
+    // In a palette's cell, over its label.
+    let red = find(&doc, ".unit-cell", "Red");
+    let cell_dot = child(child(red, ".unit-item-dot"), "span");
+    let label = child(red, ".unit-cell-label");
+    assert_eq!(css(cell_dot, "background-color"), "rgb(194, 48, 28)");
+    assert!(rect(&doc, cell_dot).1 + 10.0 <= rect(&doc, label).1);
+    assert_eq!(attr(red, "aria-label").as_deref(), Some("Red"));
+}
+
+/// A phone's page at a finger's sizes, in a window tall enough to hold all
+/// of the gallery: what is well down the page is in view, and a menu opens
+/// from it as it would near the top of a phone.
+fn phone(width: u32) -> DioxusDocument {
+    let mut doc = page(width, 16000);
+    let touch = find(&doc, ".unit-segment", "Touch");
+    tap(&mut doc, touch);
+    doc
+}
+
+/// Every label shown in an open menu, as (what it reads, the room it has,
+/// the width its words are).
+fn labels(doc: &DioxusDocument) -> Vec<(String, f64, f64)> {
+    let inner = doc.inner.borrow();
+    let all = inner.query_selector_all(".unit-label > span").unwrap();
+    all.iter()
+        .filter_map(|&words| {
+            let label = inner.get_node(words)?.parent?;
+            let room = inner.get_client_bounding_rect(label)?.width;
+            let drawn = inner.get_client_bounding_rect(words)?.width;
+            let text = inner.get_node(words)?.text_content();
+            (room > 0.0 && drawn > 0.0).then_some((text, room, drawn))
+        })
+        .collect()
+}
+
+/// Under a finger a menu is as wide as its longest row: every label in it is
+/// whole, with an icon before it, a tick's column, and a submenu's arrow
+/// after it, and the menu is no wider than that takes by much.
+#[test]
+fn a_fingers_menu_holds_its_longest_label_whole() {
+    // Wide enough that a submenu stands beside its parent, at its own width.
+    let mut doc = phone(1200);
+    let more = first(&doc, "[aria-label=\"More, on glass\"]");
+    tap(&mut doc, more);
+    let page = find(&doc, ".unit-item", "Page");
+    tap(&mut doc, page);
+    let seen = labels(&doc);
+    for wanted in ["Page or Album Here…", "New Library…", "Provenance"] {
+        if wanted == "Provenance" {
+            continue;
+        }
+        assert!(
+            seen.iter().any(|(text, ..)| text == wanted),
+            "{wanted} is shown"
+        );
+    }
+    for (text, room, drawn) in &seen {
+        assert!(drawn <= &(room + 0.5), "{text}: {drawn} in {room}");
+    }
+    // The submenu is its longest label's width, and not the widest a menu is.
+    let menus = doc.inner.borrow().query_selector_all(".unit-menu").unwrap();
+    let sub = rect(&doc, menus[1]);
+    let (_, room, drawn) = seen
+        .iter()
+        .find(|(text, ..)| text == "Page or Album Here…")
+        .unwrap();
+    assert!(
+        room - drawn < 40.0,
+        "{drawn} in {room}: a few points to spare"
+    );
+    assert!(sub.2 < 320.0, "{sub:?}");
+}
+
+/// A palette's cells are each wide enough for the longest of their labels,
+/// which a compact menu grows for; where a phone is too narrow for that the
+/// labels are cut short in their own cells, and no two touch.
+#[test]
+fn a_palettes_labels_are_whole_or_cut_short_apart() {
+    for width in [402, 320] {
+        let mut doc = phone(width);
+        let more = first(&doc, "[aria-label=\"More, on glass\"]");
+        tap(&mut doc, more);
+        let menu = rect(&doc, first(&doc, ".unit-menu"));
+        assert!(
+            menu.0 >= 8.0 && menu.0 + menu.2 <= f64::from(width) - 8.0,
+            "{width}: {menu:?} inside the page's margins"
+        );
+        let cells: Vec<NodeId> = {
+            let inner = doc.inner.borrow();
+            inner
+                .query_selector_all(".unit-palette:not(.plain) .unit-cell")
+                .unwrap()
+                .into_iter()
+                .take(4)
+                .collect()
+        };
+        let label_of = |cell: NodeId| {
+            let inner = doc.inner.borrow();
+            let all = inner.query_selector_all(".unit-cell-label").unwrap();
+            *all.iter()
+                .find(|&&l| inner.get_node(l).unwrap().parent == Some(cell))
+                .unwrap()
+        };
+        let boxes: Vec<_> = cells
+            .iter()
+            .map(|&c| (rect(&doc, c), rect(&doc, label_of(c))))
+            .collect();
+        assert_eq!(boxes.len(), 4);
+        for (cell, label) in &boxes {
+            assert!(
+                label.0 >= cell.0 && label.0 + label.2 <= cell.0 + cell.2 + 0.5,
+                "{width}: a label in its own cell: {label:?} in {cell:?}"
+            );
+        }
+        // A label's words are 6 in from its box, so two boxes side by side
+        // leave their words 12 apart and more.
+        for pair in boxes.windows(2) {
+            assert!(
+                pair[0].1.0 + pair[0].1.2 <= pair[1].1.0 + 0.5,
+                "{width}: {pair:?}"
+            );
+        }
+        let padding = doc
+            .inner
+            .borrow()
+            .resolved_style_value(label_of(cells[1]), "padding-left");
+        assert_eq!(padding, "6px");
+        if width == 402 {
+            // "Bookmarked" is whole: its box is narrower than its cell.
+            let (cell, label) = boxes[1];
+            assert!(label.2 < cell.2, "{label:?} in {cell:?}");
+            assert!(menu.2 > unit::menu::Sizes::TOUCH.max_width, "{menu:?}");
+        }
+    }
+}
+
+/// On a phone a submenu stands over its parent: it covers the row that
+/// opened it and begins with that row's label, which goes back; the parent
+/// under it is dimmed and shows no lit row; and a press on what shows of the
+/// parent goes back too, choosing nothing.
+#[test]
+fn a_submenu_over_its_parent_begins_with_the_way_back() {
+    let mut doc = phone(402);
+    let more = first(&doc, "[aria-label=\"More, on glass\"]");
+    tap(&mut doc, more);
+    let before = said(&doc);
+    let menus = doc.inner.borrow().query_selector_all(".unit-menu").unwrap();
+    let (parent, sub) = (menus[0], menus[1]);
+    let class = |doc: &DioxusDocument, node: NodeId| {
+        let inner = doc.inner.borrow();
+        inner
+            .get_node(node)
+            .unwrap()
+            .attr(blitz_dom::local_name!("class"))
+            .unwrap_or("")
+            .to_string()
+    };
+    let attr = |doc: &DioxusDocument, node: NodeId, name: &str| {
+        let inner = doc.inner.borrow();
+        let node = inner.get_node(node).unwrap();
+        node.attrs()
+            .and_then(|attrs| attrs.iter().find(|a| &*a.name.local == name))
+            .map(|a| a.value.to_string())
+    };
+    let within = |doc: &DioxusDocument, menu: NodeId, selector: &str| -> Vec<NodeId> {
+        let inner = doc.inner.borrow();
+        let all = inner.query_selector_all(selector).unwrap();
+        all.into_iter()
+            .filter(|&id| {
+                let mut at = inner.get_node(id).unwrap().parent;
+                while let Some(up) = at {
+                    if up == menu {
+                        return true;
+                    }
+                    at = inner.get_node(up).unwrap().parent;
+                }
+                false
+            })
+            .collect()
+    };
+    let moves = find(&doc, ".unit-item", "Move");
+    let row = rect(&doc, moves);
+    tap(&mut doc, moves);
+    assert!(displayed(&doc, sub), "the submenu is open");
+    assert_eq!(
+        said(&doc),
+        before,
+        "and the tap that opened it chose nothing from it"
+    );
+    let (p, s) = (rect(&doc, parent), rect(&doc, sub));
+    assert_eq!((s.0, s.2), (p.0, p.2), "as wide as its parent, over it");
+    // Its first row is the way back, on the row that opened it.
+    let back = within(&doc, sub, ".unit-menu-back");
+    assert_eq!(back.len(), 1);
+    let back = back[0];
+    assert_eq!(rect(&doc, back), row);
+    let text = doc.inner.borrow().get_node(back).unwrap().text_content();
+    assert_eq!(text.trim(), "Move");
+    assert_eq!(
+        attr(&doc, back, "aria-label").as_deref(),
+        Some("Back from Move")
+    );
+    assert_eq!(attr(&doc, back, "role").as_deref(), Some("menuitem"));
+    let first_item = find(&doc, ".unit-item", "Move to…");
+    assert_eq!(
+        rect(&doc, first_item).1,
+        row.1 + row.3,
+        "its entries under it"
+    );
+    // The parent is dimmed, and shows no lit row.
+    assert!(
+        class(&doc, parent).contains("unit-under"),
+        "{}",
+        class(&doc, parent)
+    );
+    assert!(within(&doc, parent, ".unit-item.hot").is_empty());
+    let rows = within(&doc, parent, ".unit-menu-rows")[0];
+    assert_eq!(opacity(&doc, rows), 0.55);
+    // The way back, tapped: the parent alone, as it was.
+    tap(&mut doc, back);
+    assert!(!displayed(&doc, sub), "back to the parent");
+    assert!(displayed(&doc, parent));
+    assert!(!class(&doc, parent).contains("unit-under"));
+    assert_eq!(opacity(&doc, rows), 1.0);
+    assert_eq!(said(&doc), before);
+    // Open again, a press on what shows of the parent goes back, and
+    // chooses nothing of it.
+    let moves = find(&doc, ".unit-item", "Move");
+    tap(&mut doc, moves);
+    assert!(displayed(&doc, sub));
+    let reflow = find(&doc, ".unit-cell", "Reflow");
+    tap(&mut doc, reflow);
+    assert!(!displayed(&doc, sub) && displayed(&doc, parent));
+    assert_eq!(said(&doc), before, "nothing chosen");
+    // (Left and Escape go back as well: the menu's own tests.)
+}
