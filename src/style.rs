@@ -57,6 +57,11 @@ pub const CSS: &str = r#"
 .unit-tick .unit-svg, .unit-key .unit-svg { margin-right: 0; }
 .unit-sep { height: 9px; padding: 4px 10px; }
 .unit-item.unit-header { color: var(--unit-dim); font-size: 0.85em; font-weight: 600; }
+/* A submenu with no room beside its parent stands over it, from the row that
+   opened it down: it begins with that row's label, the way back, and the
+   parent under it is dimmed. */
+.unit-item.unit-menu-back { font-weight: 600; }
+.unit-menu.unit-under > .unit-menu-rows { opacity: 0.55; }
 .unit-rule { height: 1px; background: var(--unit-separator); }
 /* A palette: items side by side, each an icon over a short label, the
    height menu::Sizes says. A ticked one wears the selection's colour. */
@@ -69,7 +74,9 @@ pub const CSS: &str = r#"
 .unit-cell.danger { color: var(--unit-danger); }
 .unit-cell.hot { background: var(--unit-accent); color: var(--unit-accent-text); }
 .unit-cell.danger.hot { background: var(--unit-danger); }
-.unit-cell-label { display: block; max-width: 100%; padding: 0 3px; white-space: nowrap;
+/* A label too long for its cell is cut short inside it, with room either
+   side: two labels never touch. */
+.unit-cell-label { display: block; max-width: 100%; padding: 0 6px; white-space: nowrap;
                    overflow: hidden; text-overflow: ellipsis; }
 .unit-root[data-density="touch"] .unit-palette { height: 64px; }
 /* Words alone: an item's height, its cells a segmented choice. */

@@ -917,22 +917,50 @@ fn Page(
                             Glass { pill: true, lights: true, class: "gallery-glass-round",
                                 MenuButton { icon: paths::MORE, label: "More, on glass", variant: Variant::Ghost,
                                              class: "unit-icon", height: 44.0,
+                                             // A page's menu on a phone: what is done most in
+                                             // a palette, a choice of three, and the rest in
+                                             // submenus, which a phone has no room for beside it.
                                              entries: vec![
-                                                 Item::new(1, "Bookmark").icon(paths::BOOKMARK).into(),
-                                                 Item::new(3, "Share…").icon(paths::SHARE).into(),
-                                                 Entry::Separator,
-                                                 // A dot of its colour by a circle's name.
-                                                 Entry::header("Show to"),
-                                                 Item::new(6, "Family").dot("#d2691e").checked(true).into(),
-                                                 Item::new(7, "Book Club").dot("#2f6f8f").checked(false).into(),
-                                                 Entry::Separator,
                                                  Entry::palette(vec![
-                                                     Item::new(8, "Red").dot("#c2301c"),
-                                                     Item::new(9, "Gold").dot("#e0a526"),
-                                                     Item::new(10, "Blue").dot("#2163c0"),
+                                                     Item::new(1, "Share").icon(paths::SHARE),
+                                                     Item::new(2, "Bookmarked").icon(paths::BOOKMARK).checked(true),
+                                                     Item::new(3, "Duplicate").icon(paths::COPY),
+                                                     Item::new(5, "Trash").icon(paths::TRASH).destructive(),
                                                  ]),
-                                                 Entry::Separator,
-                                                 Item::new(5, "Move to Trash").icon(paths::TRASH).destructive().into(),
+                                                 Entry::palette(vec![
+                                                     Item::new(11, "Reflow").checked(true),
+                                                     Item::new(12, "Pages").checked(false),
+                                                     Item::new(13, "Source").checked(false),
+                                                 ]),
+                                                 Entry::submenu("Page", vec![
+                                                     Item::new(20, "Page or Album Here…").icon(paths::PLUS).into(),
+                                                     Item::new(21, "New Library…").checked(false).into(),
+                                                 ]),
+                                                 Entry::submenu("Attach", vec![
+                                                     Item::new(22, "Photo…").icon(paths::PHOTO).into(),
+                                                     Item::new(23, "File…").icon(paths::DOCUMENT).into(),
+                                                 ]),
+                                                 // A dot of its colour by a circle's name.
+                                                 Entry::submenu("Show to", vec![
+                                                     Item::new(24, "Everyone").icon(paths::EYE).into(),
+                                                     Item::new(6, "Family").dot("#d2691e").checked(true).into(),
+                                                     Item::new(7, "Book Club").dot("#2f6f8f").checked(false).into(),
+                                                     Entry::Separator,
+                                                     Entry::palette(vec![
+                                                         Item::new(8, "Red").dot("#c2301c"),
+                                                         Item::new(9, "Gold").dot("#e0a526"),
+                                                         Item::new(10, "Blue").dot("#2163c0"),
+                                                     ]),
+                                                 ]),
+                                                 Entry::submenu("History", vec![
+                                                     Item::new(25, "Versions…").into(),
+                                                     Item::new(26, "Undo Last Change").icon(paths::UNDO).into(),
+                                                 ]),
+                                                 Entry::submenu("Move", vec![
+                                                     Item::new(27, "Move to…").into(),
+                                                     Item::new(28, "Move Earlier").icon(paths::ARROW_UP).enabled(false).into(),
+                                                     Item::new(29, "Move Later").icon(paths::ARROW_DOWN).into(),
+                                                 ]),
                                              ],
                                              onpick: move |i| said.set(format!("Item {i}, from the glass menu, picked.")) }
                             }
