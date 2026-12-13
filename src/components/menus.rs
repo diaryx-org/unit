@@ -14,6 +14,7 @@ use dioxus::prelude::*;
 use crate::components::button::{Variant, is_press};
 use crate::components::choice::{Orientation, arrow_step};
 use crate::components::hold::use_hold;
+use crate::components::layout::Pane;
 use crate::icon::{Icon, paths};
 use crate::menu::{Entry, Item, Rect};
 use crate::unit::{Kind, Unit, use_focus, use_unit};
@@ -57,7 +58,15 @@ struct Opener {
     rect: CopyValue<Option<Rect>>,
     /// Where the pointer was last seen on the control, in the window.
     point: CopyValue<Option<(f64, f64)>>,
+    /// The pane of glass or the bar the control sits in, if it is in one,
+    /// and its box as the renderer last gave it.
+    pane: CopyValue<Option<Pane>>,
+    pane_rect: CopyValue<Option<Rect>>,
 }
+
+/// How far a menu stands off the control that opened it where both are
+/// glass, in CSS pixels: two panes at rest do not touch.
+pub const MENU_GAP: f64 = 8.0;
 
 impl Opener {
     fn new(unit: Unit) -> Self {
@@ -70,6 +79,8 @@ impl Opener {
             mounted: CopyValue::new(None),
             rect: CopyValue::new(None),
             point: CopyValue::new(None),
+            pane: CopyValue::new(None),
+            pane_rect: CopyValue::new(None),
         }
     }
 
@@ -95,6 +106,27 @@ impl Opener {
                 rect.set(Some((r.origin.x, r.origin.y, r.size.width, r.size.height)));
             }
         });
+        let Some(pane) = self.pane.peek().and_then(|p| p.element()) else {
+            return;
+        };
+        let mut rect = self.pane_rect;
+        spawn(async move {
+            if let Ok(r) = pane.get_client_rect().await {
+                rect.set(Some((r.origin.x, r.origin.y, r.size.width, r.size.height)));
+            }
+        });
+    }
+
+    /// The pane the control at `control` sits in, where that is a bar or a
+    /// pill round it: it holds the control, and is no more than twice its
+    /// height. A button in a tall panel of glass is not in one: its menu
+    /// opens under the button.
+    fn pane_of(&self, control: Rect) -> Option<Rect> {
+        let (x, y, w, h) = control;
+        let (px, py, pw, ph) = (*self.pane_rect.peek())?;
+        let holds =
+            px <= x + 1.0 && py <= y + 1.0 && px + pw >= x + w - 1.0 && py + ph >= y + h - 1.0;
+        (holds && ph <= 2.0 * h).then_some((px, py, pw, ph))
     }
 
     /// The control's box, where the renderer has given one that still
@@ -132,16 +164,40 @@ impl Opener {
             });
             (x, y, height, height)
         });
-        let (top, height) = (top.unwrap_or(y + h), h);
+        // Where the theme's floats are glass the menu stands a gap off the
+        // control, or off the pane it sits in, under it or over it.
+        let (top, above) = match top {
+            Some(top) => (top, h),
+            None if self.unit.pours() => {
+                let (_, cy, _, ch) = self.pane_of((x, y, w, h)).unwrap_or((x, y, w, h));
+                (cy + ch + MENU_GAP, ch + 2.0 * MENU_GAP)
+            }
+            None => (y + h, h),
+        };
         let owner = *self.owner.peek();
-        self.unit.open_menu_from(
-            owner,
-            Some((x, y, w, h)),
-            entries,
-            (x, top),
-            height,
-            move |i| pick.call(i),
-        );
+        // What the menu pours out of: the button, with a control's corners,
+        // or the pane of glass that is its face, one that holds the button
+        // and little else, with the pane's.
+        let source = {
+            let theme = self.unit.theme.peek();
+            let metrics = theme.metrics(*self.unit.density.peek());
+            let pill = self.pane.peek().is_some_and(|p| p.pill());
+            match self.pane_of((x, y, w, h)) {
+                Some(face) if self.unit.pours() && face.2 <= 2.0 * w && face.3 <= 2.0 * h => {
+                    let round = if pill {
+                        face.3 / 2.0
+                    } else {
+                        metrics.radius_large
+                    };
+                    (face, round.min(face.2.min(face.3) / 2.0))
+                }
+                _ => ((x, y, w, h), metrics.radius.min(w.min(h) / 2.0)),
+            }
+        };
+        self.unit
+            .open_menu_from(owner, Some(source), entries, (x, top), above, move |i| {
+                pick.call(i)
+            });
         if first {
             self.unit.hot_first();
         }
@@ -178,6 +234,8 @@ pub fn MenuButton(
 ) -> Element {
     let unit = use_unit();
     let opener = use_hook(|| Opener::new(unit));
+    let pane = try_consume_context::<Pane>();
+    opener.pane.clone().set(pane);
     let menu = entries.clone();
     let focus = use_focus(Kind::Button, move |key, _| {
         let open = is_press(key) || matches!(key, Key::Named(NamedKey::ArrowDown));

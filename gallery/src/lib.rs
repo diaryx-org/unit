@@ -919,9 +919,18 @@ fn Page(
                                              class: "unit-icon", height: 44.0,
                                              entries: vec![
                                                  Item::new(1, "Bookmark").icon(paths::BOOKMARK).into(),
-                                                 Item::new(2, "Highlights").icon(paths::HIGHLIGHTER).into(),
                                                  Item::new(3, "Share…").icon(paths::SHARE).into(),
-                                                 Item::new(4, "Copy Link").icon(paths::LINK).into(),
+                                                 Entry::Separator,
+                                                 // A dot of its colour by a circle's name.
+                                                 Entry::header("Show to"),
+                                                 Item::new(6, "Family").dot("#d2691e").checked(true).into(),
+                                                 Item::new(7, "Book Club").dot("#2f6f8f").checked(false).into(),
+                                                 Entry::Separator,
+                                                 Entry::palette(vec![
+                                                     Item::new(8, "Red").dot("#c2301c"),
+                                                     Item::new(9, "Gold").dot("#e0a526"),
+                                                     Item::new(10, "Blue").dot("#2163c0"),
+                                                 ]),
                                                  Entry::Separator,
                                                  Item::new(5, "Move to Trash").icon(paths::TRASH).destructive().into(),
                                              ],

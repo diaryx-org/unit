@@ -71,15 +71,30 @@ it has. A page that asks for less motion has none of it, the durations being
 is drawn over the row or the button just pressed. The gallery's Glass card
 opens unit's menu from its button, and `gallery-pour` is gone.
 
-What that is not, beside the gallery's first: the menu is in the page's
-overlay, not a sibling of its button, so the two are not one `GlassGroup` and
-no neck of glass joins them as the drop leaves; the menu rests under its
-button (or over it) where a menu always has, not on top of it, so the button
-stays where it is and is not drawn away and back; and the path is the
-straight one from the button's box to the menu's on the theme's spring, where
-the gallery's keyframes dropped it 40px and brought it back. Melding it with
-its button would take the overlay's menu and a pane in the page being one
-group to the renderer (`--blitz-glass-group` across two parents).
+**And a neck joins them.** The menu is in the page's overlay, so it cannot be
+one `GlassGroup` with its button; the overlay holds a group of its own
+instead. Each level is in a box the overlay's size (`unit-menu-body`) that is
+a group of glass where menus pour, and while a level opened by a control
+pours, the control's shape is in the group with it (`unit-menu-control`): a
+pane with no tint and nothing in it, on the control's measured box with the
+control's corners, or on the pane of glass that is the button's face where it
+sits in one. Blitz draws the two as one body, so the menu leaves the button
+by a neck and comes back to it by one; the shape is drawn away into its
+middle as the menu parts from it (`unit-pour-part`), is not there while the
+menu rests, and returns for the pour home (`unit-pour-join`). A body of glass
+draws no pane's edge, so the level's is an element in it (`unit-menu-edge`).
+A menu out of a point or a row has no such shape. At rest the menu stands
+`MENU_GAP` clear of the control, or of the pane or bar the control sits in,
+so two panes of glass do not touch.
+
+What that is not, beside the gallery's first: the menu rests under its
+button (or over it) where a menu always has, not on top of it, so the real
+button stays where it is and is seen again as the shape over it draws away;
+the path is the straight one from the button's box to the menu's on the
+theme's spring, where the gallery's keyframes dropped it 40px and brought it
+back; and a pane of a body has one radius for its corners, so a level scaled
+more one way than the other is a little squarer as a drop than its corners
+ask (it starts just inside a pill for that).
 
 Still open from this note: the choice of a segmented control or a
 tab bar as a lens of glass that slides over its pane, which is one pane on

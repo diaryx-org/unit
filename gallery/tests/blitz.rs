@@ -3968,8 +3968,8 @@ fn a_glass_menu_pours_out_of_its_button_and_back_into_it() {
     let rest = rect(&doc, menu);
     assert_eq!(rest.0, button.0, "under the button's left edge");
     assert!(
-        (rest.1 - (button.1 + button.3)).abs() < 1.0,
-        "and its bottom"
+        (rest.1 - (button.1 + button.3 + unit::MENU_GAP)).abs() < 1.0,
+        "a gap under its bottom: two panes of glass do not touch"
     );
     // It starts as the button: its box, to a pixel, and as round as a drop.
     let start = drawn(&doc, menu);
@@ -3997,10 +3997,25 @@ fn a_glass_menu_pours_out_of_its_button_and_back_into_it() {
     };
     let (rx, ry) = radius(&doc);
     let scale = (start.2 / rest.2, start.3 / rest.3);
+    // Its corners are a button's, as the body of glass it is part of
+    // draws them: the smaller of each corner's two, scaled as its area is.
+    let corner = rx.min(ry) * (scale.0 * scale.1).sqrt();
     assert!(
-        (rx * scale.0 - button.3 / 2.0).abs() < 0.5 && (ry * scale.1 - button.3 / 2.0).abs() < 0.5,
-        "its ends are round, half its height: {rx} {ry}"
+        corner > 5.0 && corner <= 8.5,
+        "a button's corners: {corner}"
     );
+    // The button's own shape is drawn in glass where the button is, with
+    // nothing in it, one body with the menu: a group of glass holds both.
+    let control = first(&doc, ".unit-menu-control");
+    let group = first(&doc, ".unit-menu-body");
+    assert_eq!(class(&doc, group), "unit-menu-body unit-pours");
+    let css = |doc: &DioxusDocument, node: NodeId, property: &str| {
+        doc.inner.borrow().resolved_style_value(node, property)
+    };
+    assert_eq!(rect(&doc, control), button);
+    assert_eq!(css(&doc, control, "visibility"), "visible");
+    assert_eq!(css(&doc, control, "border-top-left-radius"), "8px");
+    assert_eq!(css(&doc, control, "background-color"), "rgba(0, 0, 0, 0)");
     assert_eq!(opacity(&doc, menu), 1.0, "glass does not fade");
     let rows = first(&doc, ".unit-menu-rows");
     assert_eq!(opacity(&doc, rows), 0.0, "its rows are not yet seen");
@@ -4024,6 +4039,11 @@ fn a_glass_menu_pours_out_of_its_button_and_back_into_it() {
     assert_eq!(corner.0, corner.1);
     assert!(corner.0 < rx, "{corner:?}");
     assert_eq!(opacity(&doc, rows), 1.0);
+    assert_eq!(
+        css(&doc, control, "visibility"),
+        "hidden",
+        "the menu at rest stands alone"
+    );
 
     // Shut, a drawing of it goes back into the button, and is gone. (The
     // press is made at the clock's own time: its motion starts from then.)
@@ -4050,9 +4070,135 @@ fn a_glass_menu_pours_out_of_its_button_and_back_into_it() {
     let visibility =
         |doc: &DioxusDocument| doc.inner.borrow().resolved_style_value(going, "visibility");
     assert_eq!(visibility(&doc), "visible");
+    // The button's shape is back, for it to return to.
+    let control = first(&doc, ".unit-leaving > .unit-menu-control");
+    at_time(&mut doc, 2.17);
+    assert_eq!(css(&doc, control, "visibility"), "visible");
+    assert_eq!(rect(&doc, control), button);
     at_time(&mut doc, 3.0);
     assert_eq!(visibility(&doc), "hidden", "gone when its motion ends");
     std::thread::sleep(std::time::Duration::from_millis(300));
     at_time(&mut doc, 3.0);
     assert!(!displayed(&doc, going), "taken away");
+}
+
+/// Where floats are glass, a menu opened by a button that sits in a pane of
+/// glass stands a gap under the pane, not the button, and pours out of the
+/// pane, which is the button's face; in any other theme it opens under the
+/// button's own bottom edge, as it did.
+#[test]
+fn a_glass_menu_stands_clear_of_the_pane_its_button_sits_in() {
+    // A window tall enough to hold the gallery's glass, well down the page.
+    let mut doc = page_moving(1200, 3600);
+    let more = first(&doc, "[aria-label=\"More, on glass\"]");
+    let pane = first(&doc, ".gallery-glass-corner > .unit-glass");
+    let open = |doc: &mut DioxusDocument| {
+        let (x, y, w, h) = rect(doc, more);
+        doc.handle_ui_event(UiEvent::PointerMove(pointer(
+            BlitzPointerId::MOUSE,
+            x + w / 2.0,
+            y + h / 2.0,
+            MouseEventButtons::None,
+        )));
+        at_time(doc, 0.0);
+        click(doc, more);
+        at_time(doc, 0.0);
+    };
+    let menu = first(&doc, ".unit-menu");
+    open(&mut doc);
+    let (button, glass) = (rect(&doc, more), rect(&doc, pane));
+    assert!(
+        glass.3 > button.3 && glass.1 < button.1,
+        "the pane is larger than its button"
+    );
+    assert_eq!(rect(&doc, menu).1, button.1 + button.3, "unit's own theme");
+    let primary = find(&doc, "button", "Primary");
+    click(&mut doc, primary);
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    at_time(&mut doc, 0.0);
+
+    let theme = find(&doc, ".unit-segment", "Glass");
+    click(&mut doc, theme);
+    at_time(&mut doc, 0.0);
+    open(&mut doc);
+    let (button, glass) = (rect(&doc, more), rect(&doc, pane));
+    let rest = rect(&doc, menu);
+    assert_eq!(
+        rest.1,
+        glass.1 + glass.3 + unit::MENU_GAP,
+        "{rest:?} under {glass:?}"
+    );
+    assert!(rest.1 > button.1 + button.3 + unit::MENU_GAP);
+    // It pours out of the pane, a pill, whose shape is drawn with it.
+    let control = first(&doc, ".unit-menu-control");
+    assert_eq!(rect(&doc, control), glass);
+    let radius = doc
+        .inner
+        .borrow()
+        .resolved_style_value(control, "border-top-left-radius");
+    assert_eq!(radius, format!("{}px", glass.3 / 2.0));
+    let start = drawn(&doc, menu);
+    assert!(
+        start.0 >= glass.0 && start.1 >= glass.1 && start.0 + start.2 <= glass.0 + glass.2 + 0.5,
+        "{start:?} starts inside the pane, {glass:?}"
+    );
+}
+
+/// A menu item's dot of colour is drawn where an icon would be, a small
+/// circle of that colour, in a row and in a palette's cell; assistive tech
+/// reads the item's name and nothing of the dot.
+#[test]
+fn a_menu_item_wears_a_dot_of_colour() {
+    let mut doc = page(1200, 800);
+    let more = first(&doc, "[aria-label=\"More, on glass\"]");
+    click(&mut doc, more);
+    let css =
+        |node: NodeId, property: &str| doc.inner.borrow().resolved_style_value(node, property);
+    let attr = |node: NodeId, name: &str| {
+        let inner = doc.inner.borrow();
+        let node = inner.get_node(node).unwrap();
+        node.attrs()
+            .and_then(|attrs| attrs.iter().find(|a| &*a.name.local == name))
+            .map(|a| a.value.to_string())
+    };
+    let child = |parent: NodeId, selector: &str| {
+        let inner = doc.inner.borrow();
+        let all = inner.query_selector_all(selector).unwrap();
+        *all.iter()
+            .find(|&&id| {
+                let mut at = inner.get_node(id).unwrap().parent;
+                while let Some(up) = at {
+                    if up == parent {
+                        return true;
+                    }
+                    at = inner.get_node(up).unwrap().parent;
+                }
+                false
+            })
+            .unwrap_or_else(|| panic!("no {selector} in it"))
+    };
+    let family = find(&doc, ".unit-item", "Family");
+    let mark = child(family, ".unit-item-dot");
+    let dot = child(mark, "span");
+    assert_eq!(attr(mark, "aria-hidden").as_deref(), Some("true"));
+    assert_eq!(attr(family, "aria-label").as_deref(), Some("Family"));
+    assert_eq!(attr(family, "role").as_deref(), Some("menuitemcheckbox"));
+    let (dx, dy, dw, dh) = rect(&doc, dot);
+    assert_eq!((dw, dh), (10.0, 10.0));
+    assert_eq!(css(dot, "background-color"), "rgb(210, 105, 30)");
+    assert_eq!(css(dot, "border-top-left-radius"), "5px");
+    // Where an icon is in the rows about it: the same column, before the label.
+    let bookmark = find(&doc, ".unit-item", "Bookmark");
+    let icon = rect(&doc, child(bookmark, ".unit-svg"));
+    let (fx, fy, _, fh) = rect(&doc, family);
+    let (bx, ..) = rect(&doc, bookmark);
+    assert_eq!((dx + dw / 2.0) - fx, (icon.0 + icon.2 / 2.0) - bx);
+    assert_eq!(dy + dh / 2.0, fy + fh / 2.0, "in the middle of its row");
+    // In a palette's cell, over its label.
+    let red = find(&doc, ".unit-cell", "Red");
+    let cell_dot = child(child(red, ".unit-item-dot"), "span");
+    let label = child(red, ".unit-cell-label");
+    assert_eq!(css(cell_dot, "background-color"), "rgb(194, 48, 28)");
+    assert!(rect(&doc, cell_dot).1 + 10.0 <= rect(&doc, label).1);
+    assert_eq!(attr(red, "aria-label").as_deref(), Some("Red"));
 }

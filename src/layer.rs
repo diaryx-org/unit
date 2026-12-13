@@ -159,7 +159,8 @@ impl Unit {
 
     /// [`Unit::open_menu`], out of the control whose box in the window is
     /// `source` (left, top, width, height): where the theme's menus pour,
-    /// the menu leaves that box and goes back into it.
+    /// the menu leaves that box and goes back into it, parting from the
+    /// control's shape in glass, which is taken to be round at its ends.
     pub fn open_menu_out_of(
         &self,
         source: Rect,
@@ -168,14 +169,16 @@ impl Unit {
         above: f64,
         pick: impl FnMut(usize) + 'static,
     ) {
-        self.open_menu_from(0, Some(source), entries, at, above, pick);
+        let round = source.2.min(source.3) / 2.0;
+        self.open_menu_from(0, Some((source, round)), entries, at, above, pick);
     }
 
-    /// [`Unit::open_menu`], for the control `owner`, whose box is `source`.
+    /// [`Unit::open_menu`], for the control `owner`, whose box and corners
+    /// are `source`.
     pub(crate) fn open_menu_from(
         &self,
         owner: u64,
-        source: Option<Rect>,
+        source: Option<(Rect, f64)>,
         entries: Vec<Entry>,
         at: (f64, f64),
         above: f64,
@@ -192,13 +195,17 @@ impl Unit {
         let sizes = self.menu_sizes();
         let (safe, keyboard) = self.edges();
         let clear = (safe.top, safe.bottom.max(keyboard));
-        let source = source.unwrap_or(if above > 0.0 {
-            (at.0, at.1 - above, above, above)
-        } else {
-            let drop = sizes.item;
-            (at.0 - drop / 2.0, at.1 - drop / 2.0, drop, drop)
-        });
-        let menu = Menu::open_clear(entries, at, above, viewport, clear, sizes).out_of(source);
+        let menu = Menu::open_clear(entries, at, above, viewport, clear, sizes);
+        let menu = match source {
+            Some((source, round)) => menu.out_of(source).out_of_a_control(round),
+            // No control named: a guess at one, or a point, with no shape
+            // of its own to draw.
+            None if above > 0.0 => menu.out_of((at.0, at.1 - above, above, above)),
+            None => {
+                let drop = sizes.item;
+                menu.out_of((at.0 - drop / 2.0, at.1 - drop / 2.0, drop, drop))
+            }
+        };
         let mut w = l.write();
         // A new menu is drawn alone, not over the last one going.
         w.leaving = None;
@@ -676,7 +683,26 @@ fn MenuLevel(
         (false, true) => ("unit-menu unit-pours", "menu"),
         (false, false) => ("unit-menu", "menu"),
     };
+    // The control a pouring level opened out of, drawn in glass where the
+    // control is, with nothing in it: the level and it are one body of glass
+    // (the group both are in), so the level leaves it by a neck, as a drop
+    // leaves the water it falls from, and comes back to it the same way.
+    // It is there only while the level pours.
+    let control = match level.as_ref().and_then(|l| Some((l.source?, l.round?))) {
+        Some(((x, y, w, h), round)) if pours => {
+            format!(
+                "display: block; left: {x}px; top: {y}px; width: {w}px; height: {h}px; border-radius: {round}px"
+            )
+        }
+        _ => "display: none".to_string(),
+    };
+    let body = match (pours, leaving) {
+        (true, true) => "unit-menu-body unit-pours unit-leaving",
+        (true, false) => "unit-menu-body unit-pours",
+        _ => "unit-menu-body",
+    };
     rsx! {
+        div { class: body,
         div { class, role, style,
             "aria-hidden": if level.is_none() || leaving { "true" } else { "false" },
             onpointerdown: move |e: PointerEvent| {
@@ -715,6 +741,11 @@ fn MenuLevel(
                     }
                 }
             }
+            // The level's edge, where it is one of a body of glass, which
+            // draws no pane's own.
+            div { class: "unit-menu-edge", "aria-hidden": "true" }
+        }
+        div { class: "unit-menu-control", style: control, "aria-hidden": "true" }
         }
     }
 }
@@ -723,15 +754,28 @@ fn MenuLevel(
 /// properties its keyframes are written in (`unit-pour-out`, `style.rs`):
 /// the move and the scale, from its own top left corner, that draw it as the
 /// box it opened out of ([`Level::source`]), and the corners that make that
-/// box a drop, round at its ends.
+/// box the shape of what it opened out of: a control's corners
+/// ([`Level::round`]), or a drop, round at its ends.
 fn pour(level: &Level) -> String {
-    let Some((x, y, w, h)) = level.source else {
+    let Some((mut x, mut y, mut w, mut h)) = level.source else {
         return String::new();
     };
+    let pill = w.min(h) / 2.0;
+    let round = level.round.unwrap_or(pill).min(pill).max(0.5);
+    // A pane of a body of glass has one radius for its corners, the smaller
+    // of each corner's two, scaled as its area is (Blitz's glass.rs): a box
+    // scaled more one way than the other is squarer there than its corners
+    // ask. Corners short of a pill's ask for more, by as much; a pill's
+    // have no more to ask for, so a level out of a pill starts a little
+    // inside it, where its corners do not show past the control's own shape.
+    if level.round.is_some() && round >= pill - 0.5 {
+        let inset = 0.07 * w.min(h);
+        (x, y, w, h) = (x + inset, y + inset, w - 2.0 * inset, h - 2.0 * inset);
+    }
     let (wide, tall) = (level.width.max(1.0), level.shown().max(1.0));
     // Never nothing: a box scaled to nothing has no way back.
     let (sx, sy) = ((w / wide).clamp(0.02, 1.0), (h / tall).clamp(0.02, 1.0));
-    let round = w.min(h) / 2.0;
+    let more = (sx.max(sy) / sx.min(sy)).sqrt().min(pill / round).max(1.0);
     format!(
         "; --unit-pour-x: {:.2}px; --unit-pour-y: {:.2}px; --unit-pour-sx: {:.4}; --unit-pour-sy: {:.4}; \
          --unit-pour-rx: {:.2}px; --unit-pour-ry: {:.2}px",
@@ -739,8 +783,8 @@ fn pour(level: &Level) -> String {
         y - level.top,
         sx,
         sy,
-        round / sx,
-        round / sy,
+        round * more / sx,
+        round * more / sy,
     )
 }
 
@@ -842,7 +886,11 @@ fn entry_view(
                     span { class: "unit-tick", "aria-hidden": "true",
                         if item.checked { Icon { d: paths::CHECK, size: 14.0 } }
                     }
-                    if let Some(d) = item.icon {
+                    if let Some(colour) = &item.dot {
+                        span { class: "unit-item-dot", "aria-hidden": "true",
+                            span { style: "background: {colour}" }
+                        }
+                    } else if let Some(d) = item.icon {
                         Icon { d, ink, size: 16.0 }
                     }
                     span { class: "unit-label", "{item.label}" }
@@ -877,7 +925,7 @@ fn palette_view(
     until: Until,
 ) -> Element {
     // Words alone, with no icons: a row's height, a segmented choice.
-    let plain = items.iter().all(|i| i.icon.is_none());
+    let plain = items.iter().all(|i| !i.marked());
     let cells = items.iter().cloned().enumerate().map(|(cell, item)| {
         let hot = lit == Some(cell);
         let light = move || {
@@ -942,7 +990,11 @@ fn palette_view(
                 "aria-disabled": (!item.enabled).then_some("true"),
                 "aria-label": "{item.label}",
                 onpointerdown: press, onpointermove: hover, onpointerup: release,
-                if let Some(d) = item.icon {
+                if let Some(colour) = &item.dot {
+                    span { class: "unit-item-dot", "aria-hidden": "true",
+                        span { style: "background: {colour}" }
+                    }
+                } else if let Some(d) = item.icon {
                     Icon { d, ink, size: 18.0 }
                 }
                 span { class: "unit-cell-label", "aria-hidden": "true", "{item.label}" }

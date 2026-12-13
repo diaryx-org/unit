@@ -109,7 +109,7 @@ impl Sizes {
 /// A box in the window, in CSS pixels: left, top, width, height.
 pub type Rect = (f64, f64, f64, f64);
 
-/// An item's icon and the gap after it: `.unit-item .unit-svg`.
+/// An item's icon, or its dot, and the gap after it: `.unit-item .unit-svg`.
 const ICON: f64 = 22.0;
 
 /// One thing a menu shows.
@@ -151,6 +151,9 @@ pub struct Item {
     pub icon: Option<&'static str>,
     /// Destroys something: drawn in the danger colour.
     pub destructive: bool,
+    /// A dot of colour in the icon's place, a CSS colour: the circle or
+    /// the space the item names. A mark only, read out as nothing.
+    pub dot: Option<String>,
 }
 
 impl Item {
@@ -164,7 +167,20 @@ impl Item {
             enabled: true,
             icon: None,
             destructive: false,
+            dot: None,
         }
+    }
+
+    /// A dot of `colour`, any CSS colour, where an icon would be: the
+    /// colour of what the item names.
+    pub fn dot(mut self, colour: impl Into<String>) -> Self {
+        self.dot = Some(colour.into());
+        self
+    }
+
+    /// Whether it has a mark before its label: an icon, or a dot.
+    pub fn marked(&self) -> bool {
+        self.icon.is_some() || self.dot.is_some()
     }
 
     pub fn icon(mut self, d: &'static str) -> Self {
@@ -235,7 +251,7 @@ impl Entry {
         match self {
             Entry::Separator => z.separator,
             // Words alone, a choice of a few: a row's height.
-            Entry::Palette(items) if items.iter().all(|i| i.icon.is_none()) => z.item,
+            Entry::Palette(items) if items.iter().all(|i| !i.marked()) => z.item,
             Entry::Palette(_) => z.palette,
             _ => z.item,
         }
@@ -245,7 +261,7 @@ impl Entry {
         let chars = |s: &str| s.chars().count() as f64;
         match self {
             Entry::Item(i) => {
-                i.icon.map_or(0.0, |_| ICON)
+                (if i.marked() { ICON } else { 0.0 })
                     + chars(&i.label) * z.char
                     + i.shortcut
                         .as_deref()
@@ -297,6 +313,11 @@ pub struct Level {
     /// its row in the level before. A theme whose menus pour draws the
     /// level leaving that box and going back into it (`layer.rs`).
     pub source: Option<Rect>,
+    /// The corners of the control it opened out of, where it was one: a
+    /// button's, a pill's. With them the layer draws that control's shape
+    /// in glass while the level pours, for the level to part from and
+    /// come back to. `None` out of a point or a row.
+    pub round: Option<f64>,
     /// Whether it stands over the level that opened it, a submenu the page
     /// has no room for beside its parent, rather than beside it.
     pub over: bool,
@@ -337,6 +358,7 @@ impl Level {
             opening: OPENINGS.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             scroll: 0.0,
             source: None,
+            round: None,
             over: false,
         }
     }
@@ -568,6 +590,13 @@ impl Menu {
     /// ([`Level::source`]).
     pub fn out_of(mut self, source: Rect) -> Self {
         self.levels[0].source = Some(source);
+        self
+    }
+
+    /// The box the menu opened out of ([`Menu::out_of`]) is a control's,
+    /// its corners `round` ([`Level::round`]).
+    pub fn out_of_a_control(mut self, round: f64) -> Self {
+        self.levels[0].round = Some(round);
         self
     }
 
@@ -1393,6 +1422,26 @@ mod tests {
         assert_eq!((m.levels[0].hot, m.levels[0].cell), (Some(1), 2));
         assert_eq!(m.release_at(0, 1, 2), Outcome::Pick(3));
         assert_eq!(m.release_at(0, 4, 0), Outcome::Pick(6));
+    }
+
+    /// A dot of colour is a mark as an icon is: it takes an icon's room in
+    /// a row, and a palette of dots is a palette's height, not a row of
+    /// words.
+    #[test]
+    fn a_dot_takes_an_icons_place() {
+        let z = Sizes::REGULAR;
+        let plain = Entry::Item(Item::new(1, "A circle of some length, for its width"));
+        let dotted =
+            Entry::Item(Item::new(1, "A circle of some length, for its width").dot("#d2691e"));
+        assert_eq!(dotted.width(z), plain.width(z) + ICON);
+        let item = Item::new(1, "Family").dot("rgb(210, 105, 30)");
+        assert_eq!(item.dot.as_deref(), Some("rgb(210, 105, 30)"));
+        assert!(item.marked() && !Item::new(1, "Family").marked());
+        let dots = Entry::palette(vec![
+            Item::new(1, "Red").dot("red"),
+            Item::new(2, "Blue").dot("blue"),
+        ]);
+        assert_eq!(dots.height(z), z.palette);
     }
 
     #[test]

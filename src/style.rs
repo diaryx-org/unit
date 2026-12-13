@@ -42,6 +42,12 @@ pub const CSS: &str = r#"
 .unit-item.danger { color: var(--unit-danger); }
 .unit-item.danger.hot { background: var(--unit-danger); color: var(--unit-accent-text); }
 .unit-item .unit-svg { flex: none; align-self: center; margin-right: 6px; }
+/* A dot of colour in an icon's place: a 10px circle in the icon's box. */
+.unit-item-dot { display: flex; flex: none; align-self: center; align-items: center; justify-content: center;
+                 width: 16px; height: 16px; margin-right: 6px; }
+.unit-item-dot > span { display: block; width: 10px; height: 10px; border-radius: 5px; }
+.unit-cell .unit-item-dot { width: 18px; height: 18px; margin-right: 0; }
+.unit-root[data-density="cell"] .unit-cell .unit-item-dot { display: none; }
 .unit-tick { width: 20px; flex: none; text-align: center; }
 /* A label longer than the menu is wide is cut short. */
 .unit-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -720,6 +726,39 @@ pub const CSS: &str = r#"
    corner, and the corners that make that box round. The whole of it is
    drawn from the first frame: glass that fades shows nothing through it. */
 .unit-menu.unit-pours { animation: unit-pour-out var(--unit-motion-enter) var(--unit-ease); }
+/* Each level is in a box of its own the size of the overlay, which where
+   menus pour is a group of glass (as .unit-glass-group): the level, and
+   while it pours the shape of the control it opened out of, are one body,
+   joined by a neck where they near. The body draws no pane's own edge, so
+   the level's is drawn in it. */
+.unit-menu-body { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; }
+.unit-menu-body.unit-pours { --blitz-glass-group: var(--unit-glass-meld); }
+.unit-menu-edge { display: none; }
+.unit-menu.unit-pours { border-color: transparent; }
+.unit-menu.unit-pours > .unit-menu-edge { display: block; position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+                                          border: var(--unit-float-edge) solid var(--unit-float-line);
+                                          border-radius: inherit; pointer-events: none;
+                                          animation: unit-pour-rows var(--unit-motion-enter) linear; }
+/* The edge comes with the rows and goes with them: the drop has none. */
+.unit-menu.unit-pours.unit-leaving > .unit-menu-edge {
+    opacity: 0; animation: unit-pour-rows-in var(--unit-motion-exit) linear; }
+/* The control's shape: glass with no tint, on the control itself, there
+   while the level leaves it and drawn away into its middle once it has; and
+   back, for the level to return to. */
+.unit-menu-control { position: absolute; display: none; pointer-events: none; background: transparent;
+                     visibility: hidden; animation: unit-pour-part var(--unit-motion-enter) linear; }
+.unit-menu-body.unit-leaving > .unit-menu-control { animation: unit-pour-join var(--unit-motion-exit) linear; }
+@keyframes unit-pour-part {
+    0% { visibility: visible; transform: scale(1); }
+    12% { visibility: visible; transform: scale(1); }
+    40% { visibility: visible; transform: scale(0.001); }
+    100% { visibility: visible; transform: scale(0.001); }
+}
+@keyframes unit-pour-join {
+    0% { visibility: visible; transform: scale(0.001); }
+    40% { visibility: visible; transform: scale(0.001); }
+    100% { visibility: visible; transform: scale(1); }
+}
 .unit-menu.unit-pours > .unit-menu-rows { animation: unit-pour-rows var(--unit-motion-enter) linear; }
 /* Gone when its motion ends, whenever the page takes the drawing away. */
 .unit-menu.unit-pours.unit-leaving { visibility: hidden;
