@@ -156,6 +156,14 @@ fn Shown(
     size: Option<(f64, f64)>,
 ) -> Element {
     let shown = Theme::all().swap_remove(theme().min(Theme::all().len() - 1));
+    // UNIT_GLASS: the theme with its floats and bars of glass, as a host
+    // draws Soft (`Theme::soft().with_glass()`).
+    #[cfg(not(target_arch = "wasm32"))]
+    let shown = if std::env::var_os("UNIT_GLASS").is_some() {
+        shown.with_glass()
+    } else {
+        shown
+    };
     // In a browser's canvas, the page behind the canvas takes the gallery's
     // background, by day and by night, and the appearance it is shown in: a
     // phone's browser draws its own bars in the page's color
@@ -344,9 +352,8 @@ html, body { margin: 0; }
 .gallery-covers { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
 .gallery-cover { width: 96px; height: 132px; border-radius: 4px 8px 8px 4px; }
 /* The bar: two panes of one group. Beside it, a group of its own, a button
-   that pours out into a menu and takes it back, as a drop of water would: it
-   falls from the button, round, swells past its size and settles. Its own
-   group, so that the drop joins the button it left and not the bar it passes. */
+   whose menu is unit's: where the theme's floats are glass it pours out of
+   the button and back into it. */
 .gallery-glass-top { position: absolute; left: 12px; right: 68px; top: 10px; height: 44px;
                      display: flex; gap: 12px; align-items: flex-start; }
 .gallery-glass-corner { position: absolute; right: 12px; top: 10px; width: 44px; height: 44px; }
@@ -354,72 +361,6 @@ html, body { margin: 0; }
     height: 44px; box-sizing: border-box; padding: 0 6px; display: flex; align-items: center; gap: 4px; }
 .gallery-glass-round.unit-glass { width: 44px; padding: 0; justify-content: center; }
 .gallery-glass-title { flex: 1; justify-content: center; font-weight: 600; }
-/* The button draws back as the menu leaves it, and is there again as it returns. */
-.gallery-glass-more.away { transform: scale(0.01); opacity: 0; }
-.gallery-glass-more.away > * { opacity: 0; }
-.gallery-glass-more.back { transition: background-color var(--unit-motion-quick) var(--unit-ease);
-                           animation: gallery-more-back calc(var(--unit-motion-quick) * 2.5) linear; }
-@keyframes gallery-more-back { 0% { transform: scale(0.01); } 60% { transform: scale(0.01); } 100% { transform: scale(1); } }
-/* The menu lies over the button, and grows from the button's own middle. */
-.gallery-glass-corner > .gallery-glass-menu {
-    position: absolute; right: 0; top: 0; width: 190px; height: auto; padding: 6px; border-radius: 22px;
-    flex-direction: column; align-items: stretch; gap: 2px; transform-origin: 168px 22px; }
-.gallery-glass-menu .unit-button { justify-content: flex-start; }
-.gallery-glass-menu-rows { display: flex; flex-direction: column; gap: 2px; }
-.gallery-glass-corner > .gallery-glass-menu.shut { visibility: hidden; pointer-events: none; transform: scale(0.23, 0.27); }
-/* The times are a recording's of iOS 26's own menu, measured frame by frame: a
-   spring, at the menu's size in about a third of its time, 4% past it at half,
-   and the rest of it settling. */
-.gallery-glass-corner > .gallery-glass-menu.open { animation: gallery-pour calc(var(--unit-motion-quick) * 3.8) linear; }
-.gallery-glass-menu.open > .gallery-glass-menu-rows { animation: gallery-pour-rows calc(var(--unit-motion-quick) * 3.8) linear; }
-.gallery-glass-corner > .gallery-glass-menu.closing {
-    visibility: hidden; pointer-events: none; transform: scale(0.23, 0.27);
-    animation: gallery-pour-back calc(var(--unit-motion-quick) * 2.5) linear; }
-.gallery-glass-menu.closing > .gallery-glass-menu-rows { opacity: 0; animation: gallery-pour-rows-back calc(var(--unit-motion-quick) * 2.5) linear; }
-@keyframes gallery-pour {
-    0% { transform: translate(0px, 0px) scale(0.230, 0.270); border-radius: 110px; }
-    5.4% { transform: translate(-4px, 14px) scale(0.361, 0.394); border-radius: 110px; }
-    9% { transform: translate(-8px, 26px) scale(0.415, 0.445); border-radius: 110px; }
-    12.6% { transform: translate(-11px, 36px) scale(0.515, 0.540); border-radius: 110px; }
-    16.3% { transform: translate(-12px, 40px) scale(0.615, 0.635); border-radius: 110px; }
-    20% { transform: translate(-10px, 34px) scale(0.746, 0.759); border-radius: 80px; }
-    23.5% { transform: translate(-8px, 26px) scale(0.823, 0.832); border-radius: 50px; }
-    29% { transform: translate(-4px, 12px) scale(0.908, 0.912); border-radius: 34px; }
-    32.6% { transform: translate(-2px, 4px) scale(0.969, 0.971); border-radius: 26px; }
-    36% { transform: translate(0px, 0px) scale(0.992, 0.993); border-radius: 23px; }
-    42% { transform: translate(0px, 0px) scale(1.012, 1.011); border-radius: 22px; }
-    49% { transform: translate(0px, 0px) scale(1.025, 1.023); border-radius: 22px; }
-    54% { transform: translate(0px, 0px) scale(1.029, 1.028); border-radius: 22px; }
-    63.5% { transform: translate(0px, 0px) scale(1.022, 1.020); border-radius: 22px; }
-    74% { transform: translate(0px, 0px) scale(1.012, 1.011); border-radius: 22px; }
-    85% { transform: translate(0px, 0px) scale(1.003, 1.003); border-radius: 22px; }
-    100% { transform: translate(0px, 0px) scale(1.000, 1.000); border-radius: 22px; }
-}
-@keyframes gallery-pour-rows {
-    0%   { opacity: 0; filter: blur(8px); }
-    12%  { opacity: 0.15; filter: blur(8px); }
-    24%  { opacity: 0.6; filter: blur(4px); }
-    36%  { opacity: 1; filter: blur(0px); }
-    100% { opacity: 1; filter: blur(0px); }
-}
-@keyframes gallery-pour-back {
-    0% { visibility: visible; transform: translate(0px, 0px) scale(1.000, 1.000); border-radius: 22px; }
-    5.5% { visibility: visible; transform: translate(0px, 1px) scale(0.977, 0.978); border-radius: 24px; }
-    11% { visibility: visible; transform: translate(-2px, 4px) scale(0.923, 0.927); border-radius: 30px; }
-    22% { visibility: visible; transform: translate(-5px, 14px) scale(0.815, 0.825); border-radius: 50px; }
-    33% { visibility: visible; transform: translate(-9px, 26px) scale(0.684, 0.701); border-radius: 80px; }
-    44% { visibility: visible; transform: translate(-12px, 38px) scale(0.523, 0.547); border-radius: 110px; }
-    57% { visibility: visible; transform: translate(-9px, 30px) scale(0.384, 0.416); border-radius: 110px; }
-    70% { visibility: visible; transform: translate(-5px, 16px) scale(0.292, 0.328); border-radius: 110px; }
-    83% { visibility: visible; transform: translate(-2px, 6px) scale(0.245, 0.285); border-radius: 110px; }
-    100% { visibility: visible; transform: translate(0px, 0px) scale(0.230, 0.270); border-radius: 110px; }
-}
-@keyframes gallery-pour-rows-back {
-    0%   { opacity: 1; filter: blur(0px); }
-    30%  { opacity: 0.2; filter: blur(6px); }
-    45%  { opacity: 0; filter: blur(8px); }
-    100% { opacity: 0; filter: blur(8px); }
-}
 /* The dock: a pane, and a button beside it that slides into it and out. */
 .gallery-glass-bottom { position: absolute; left: 50%; bottom: 14px; width: 300px; margin-left: -150px;
                         height: 44px; display: flex; gap: 12px; }
@@ -451,7 +392,6 @@ fn Page(
     let mut spelling = use_signal(|| true);
     let mut wrap = use_signal(|| false);
     let mut glassy = use_signal(|| true);
-    let mut glass_menu = use_signal(|| None::<bool>);
     let mut glass_joined = use_signal(|| false);
     let mut size = use_signal(|| Some(1usize));
     let mut view = use_signal(|| Some(0usize));
@@ -974,37 +914,18 @@ fn Page(
                             Glass { pill: true, class: "gallery-glass-title", "The Lake" }
                         }
                         GlassGroup { class: "gallery-glass-corner",
-                            // Never opened, it is as it was; opened, it draws back for the
-                            // menu; shut again, it returns as the menu does.
-                            Glass { pill: true, lights: true,
-                                    class: match glass_menu() {
-                                        None => "gallery-glass-round gallery-glass-more",
-                                        Some(true) => "gallery-glass-round gallery-glass-more away",
-                                        Some(false) => "gallery-glass-round gallery-glass-more back",
-                                    },
-                                Button { icon: paths::MORE, label: "More", variant: Variant::Ghost, class: "unit-icon",
-                                         onpress: move |_| {
-                                             glass_menu.set(Some(true));
-                                             said.set("The glass menu poured out.".into());
-                                         } }
-                            }
-                            Glass { class: match glass_menu() {
-                                        None => "gallery-glass-menu shut",
-                                        Some(true) => "gallery-glass-menu open",
-                                        Some(false) => "gallery-glass-menu closing",
-                                    },
-                                div { class: "gallery-glass-menu-rows",
-                                    for (name, d) in [("Bookmark", paths::BOOKMARK), ("Highlights", paths::HIGHLIGHTER),
-                                                      ("Share…", paths::SHARE), ("Copy Link", paths::LINK),
-                                                      ("Move to Trash", paths::TRASH)] {
-                                        Button { key: "{name}", icon: d, variant: Variant::Ghost,
-                                                 onpress: move |_| {
-                                                     glass_menu.set(Some(false));
-                                                     said.set(format!("{name}, from the glass menu, pressed: it drew back."));
-                                                 },
-                                                 "{name}" }
-                                    }
-                                }
+                            Glass { pill: true, lights: true, class: "gallery-glass-round",
+                                MenuButton { icon: paths::MORE, label: "More, on glass", variant: Variant::Ghost,
+                                             class: "unit-icon", height: 44.0,
+                                             entries: vec![
+                                                 Item::new(1, "Bookmark").icon(paths::BOOKMARK).into(),
+                                                 Item::new(2, "Highlights").icon(paths::HIGHLIGHTER).into(),
+                                                 Item::new(3, "Share…").icon(paths::SHARE).into(),
+                                                 Item::new(4, "Copy Link").icon(paths::LINK).into(),
+                                                 Entry::Separator,
+                                                 Item::new(5, "Move to Trash").icon(paths::TRASH).destructive().into(),
+                                             ],
+                                             onpick: move |i| said.set(format!("Item {i}, from the glass menu, picked.")) }
                             }
                         }
                         GlassGroup { class: "gallery-glass-bottom",

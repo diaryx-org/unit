@@ -41,8 +41,8 @@ into a PNG to judge it by.
 
 **And they meld.** `GlassGroup`'s panes are one body where they near
 (`--blitz-glass-group`, `Shape::glass_meld`): the gallery's bar pours a
-menu out of itself and its dock takes a button in, on the theme's own
-motion. `UNIT_SHOT_PRESS` and `UNIT_SHOT_AFTER` draw a moment part-way
+menu out of itself (since 2026-12-12 unit's own menu, below) and its dock
+takes a button in, on the theme's own motion. `UNIT_SHOT_PRESS` and `UNIT_SHOT_AFTER` draw a moment part-way
 through.
 
 **And against a reference, 2026-12-11.** A recording of iOS 26's menu
@@ -50,9 +50,37 @@ opening from a bar's button, stepped frame by frame: the button lights and
 swells under the finger, becomes a drop that falls from where it was with a
 tail back to it, round and tall, its rows blurred, then swells past the
 menu's size and settles; shut, the drop returns and joins the button as it
-comes back. The gallery's glass menu is drawn to match, in its own
-stylesheet for now (`gallery-pour`): keyframes that move, scale and round one
-pane, in a group with its button. It is not yet unit's own menus'. Still
-open from this note: the choice of a segmented control or a
+comes back. The gallery's glass menu was first drawn to match in a
+stylesheet of its own (`gallery-pour`): keyframes that moved, scaled and
+rounded one pane, in a group with its button.
+
+**And it is unit's own menus', 2026-12-12.** Where a theme's floats are glass
+(`Shape::glassy`, so `Theme::glass()` and any theme `.with_glass()`), and not
+in a terminal's cells, every menu pours: one opened by a `MenuButton` or a
+`Select` out of the button's own box, one opened by `Unit::open_menu` out of
+a square of `above` over `at` (or, with no `above`, a row's height round the
+point: a context menu), one opened by `Unit::open_menu_out_of` out of the box
+it names, and a submenu out of its row. A level starts drawn as that box,
+round at its ends (`--unit-pour-*` on the level, `unit-pour-out` in
+`style.rs`), and swells into its place on the theme's own spring
+(`--unit-ease`, `--unit-motion-enter`: `Motion::GLASS`'s is the recording's),
+its rows a blur until it is there; shut, the drawing of it kept while it goes
+(`unit-leaving`) draws back into the box (`unit-pour-in`) and is hidden when
+it has. A page that asks for less motion has none of it, the durations being
+0. While a level pours its rows take no pointer (`layer.rs`, `pouring`): it
+is drawn over the row or the button just pressed. The gallery's Glass card
+opens unit's menu from its button, and `gallery-pour` is gone.
+
+What that is not, beside the gallery's first: the menu is in the page's
+overlay, not a sibling of its button, so the two are not one `GlassGroup` and
+no neck of glass joins them as the drop leaves; the menu rests under its
+button (or over it) where a menu always has, not on top of it, so the button
+stays where it is and is not drawn away and back; and the path is the
+straight one from the button's box to the menu's on the theme's spring, where
+the gallery's keyframes dropped it 40px and brought it back. Melding it with
+its button would take the overlay's menu and a pane in the page being one
+group to the renderer (`--blitz-glass-group` across two parents).
+
+Still open from this note: the choice of a segmented control or a
 tab bar as a lens of glass that slides over its pane, which is one pane on
 another, not two side by side; and a body that stretches with its speed.

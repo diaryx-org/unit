@@ -34,6 +34,18 @@ pub struct Sizes {
     pub palette: f64,
     /// A palette's narrowest cell.
     pub cell: f64,
+    /// The widest a level is drawn, however long its rows: a label longer
+    /// is cut short. A level is never wider than the page less its margins
+    /// either.
+    pub max_width: f64,
+    /// What a row holds beside its label: the tick's column on the left,
+    /// the room for a shortcut or a submenu's arrow on the right, and the
+    /// row's own margins.
+    pub gutters: f64,
+    /// The share of the page's room for a menu (its height, less what is
+    /// kept clear and the margins) that a level may take: one with more
+    /// rows is that tall and scrolls. 1 for the whole of it.
+    pub tall: f64,
 }
 
 impl Sizes {
@@ -47,19 +59,28 @@ impl Sizes {
         overlap: 4.0,
         palette: 44.0,
         cell: 52.0,
+        max_width: 380.0,
+        gutters: 44.0,
+        tall: 1.0,
     };
 
-    /// For a finger: rows tall enough to tap.
+    /// For a finger: rows tall enough to tap, in a menu that stays small on
+    /// a phone, as the system's do: as wide as its longest row and no wider
+    /// than four of a palette's cells, so well inside a phone's width, and
+    /// no taller than half the room, scrolling under the finger past that.
     pub const TOUCH: Sizes = Sizes {
         item: 44.0,
         separator: 13.0,
         pad: 6.0,
         char: 9.0,
-        min_width: 200.0,
-        margin: 4.0,
+        min_width: 180.0,
+        margin: 8.0,
         overlap: 4.0,
         palette: 64.0,
         cell: 64.0,
+        max_width: 280.0,
+        gutters: 66.0,
+        tall: 0.5,
     };
 
     /// For a terminal's cells: an item and a separator a row each, and a
@@ -79,12 +100,15 @@ impl Sizes {
         // A row: the labels side by side, no icons.
         palette: 24.0,
         cell: 48.0,
+        max_width: 380.0,
+        gutters: 44.0,
+        tall: 1.0,
     };
 }
 
-const MAX_WIDTH: f64 = 380.0;
-/// Room for the tick on the left and the submenu arrow on the right.
-const GUTTERS: f64 = 44.0;
+/// A box in the window, in CSS pixels: left, top, width, height.
+pub type Rect = (f64, f64, f64, f64);
+
 /// An item's icon and the gap after it: `.unit-item .unit-svg`.
 const ICON: f64 = 22.0;
 
@@ -239,7 +263,7 @@ impl Entry {
                     .iter()
                     .map(|i| (chars(&i.label) * z.char * 0.9 + 14.0).max(z.cell))
                     .fold(0.0, f64::max);
-                widest * items.len() as f64 - GUTTERS + 12.0
+                widest * items.len() as f64 - z.gutters + 12.0
             }
         }
     }
@@ -268,6 +292,14 @@ pub struct Level {
     /// How far its rows are scrolled up: within [`Level::reach`], or past
     /// either end by a rubber band's give while a finger pulls it there.
     pub scroll: f64,
+    /// What it opened out of, in the window: the control that opened the
+    /// menu, the point a context menu was asked for at, or for a submenu
+    /// its row in the level before. A theme whose menus pour draws the
+    /// level leaving that box and going back into it (`layer.rs`).
+    pub source: Option<Rect>,
+    /// Whether it stands over the level that opened it, a submenu the page
+    /// has no room for beside its parent, rather than beside it.
+    pub over: bool,
 }
 
 /// A finger further than this from where it came down on a menu, in CSS
@@ -291,8 +323,8 @@ static OPENINGS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::ne
 
 impl Level {
     fn new(entries: Vec<Entry>, z: Sizes) -> Self {
-        let width = (entries.iter().map(|e| e.width(z)).fold(0.0, f64::max) + GUTTERS)
-            .clamp(z.min_width, MAX_WIDTH);
+        let width = (entries.iter().map(|e| e.width(z)).fold(0.0, f64::max) + z.gutters)
+            .clamp(z.min_width, z.max_width.max(z.min_width));
         Self {
             entries,
             left: 0.0,
@@ -304,7 +336,32 @@ impl Level {
             sizes: z,
             opening: OPENINGS.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             scroll: 0.0,
+            source: None,
+            over: false,
         }
+    }
+
+    /// No wider than a page `wide` leaves inside its margins.
+    fn fit(&mut self, wide: f64) {
+        let room = wide - 2.0 * self.sizes.margin;
+        self.width = self.width.min(room.max(self.sizes.cell));
+    }
+
+    /// How tall the level is drawn: its rows' height, or where they are
+    /// more than it may show, the height it is clipped to.
+    pub fn shown(&self) -> f64 {
+        self.clip.unwrap_or_else(|| self.height())
+    }
+
+    /// Where entry `i` is drawn, in the window: its row, as far as the
+    /// level is scrolled, and no further than the level's own box.
+    fn row(&self, i: usize) -> Rect {
+        let z = self.sizes;
+        let reach = self.reach();
+        let top = self.top + self.entry_top(i) - self.scroll.clamp(0.0, reach);
+        let height = self.entries[i].height(z);
+        let last = (self.top + self.shown() - height).max(self.top);
+        (self.left, top.clamp(self.top, last), self.width, height)
     }
 
     /// How tall the box its rows are drawn in is: the level less its
@@ -333,17 +390,15 @@ impl Level {
 
     /// Stand the level between `top` and `bottom`, the page's room for a
     /// menu, with its top at `at` where that fits: moved up where it would
-    /// run past `bottom`, and where it is taller than the room, as tall as
-    /// the room and scrolling.
+    /// run past `bottom`, and where it is taller than its share of the room
+    /// ([`Sizes::tall`]), that tall and scrolling.
     fn stand(&mut self, at: f64, top: f64, bottom: f64) {
-        let h = self.height();
-        if h > bottom - top {
-            self.clip = Some((bottom - top).max(self.sizes.item));
-            self.top = top;
-        } else {
-            self.clip = None;
-            self.top = at.min(bottom - h).max(top);
-        }
+        let z = self.sizes;
+        let room = (bottom - top).max(z.item);
+        // Never so short that a row and a half is not seen.
+        let most = (room * z.tall).max(2.0 * z.pad + 1.5 * z.item).min(room);
+        self.clip = (self.height() > most).then_some(most);
+        self.top = at.min(bottom - self.shown()).max(top);
     }
 
     pub fn height(&self) -> f64 {
@@ -450,6 +505,12 @@ pub struct Menu {
     /// A level a finger let go of moving, or past an end: which, and how it
     /// goes on ([`Menu::glide`]).
     glide: Option<(usize, crate::scroll::Glide)>,
+    /// How many presses the menu has had, and how many it had had when a
+    /// submenu last opened: the release of the press that opened one, or
+    /// of the first press after the pointer's coming to its row did, does
+    /// not shut it again.
+    presses: u32,
+    opened: u32,
 }
 
 impl Menu {
@@ -478,14 +539,16 @@ impl Menu {
         sizes: Sizes,
     ) -> Self {
         let mut level = Level::new(entries, sizes);
-        let (w, h) = (level.width, level.height());
+        level.fit(viewport.0);
+        let w = level.width;
         let margin = sizes.margin;
         let (top, bottom) = (clear.0 + margin, viewport.1 - clear.1 - margin);
         level.left = at.0.min(viewport.0 - w - margin).max(margin);
+        level.stand(at.1, top, bottom);
+        // No room under what it opened from, and room over it: there.
+        let h = level.shown();
         if at.1 + h > bottom && at.1 - above - h > top {
             level.top = at.1 - above - h;
-        } else {
-            level.stand(at.1, top, bottom);
         }
         Self {
             levels: vec![level],
@@ -495,7 +558,17 @@ impl Menu {
             armed: false,
             pull: None,
             glide: None,
+            presses: 0,
+            opened: 0,
         }
+    }
+
+    /// The menu opened out of `source`, a box in the window: the control
+    /// that opened it, or a small box round the point it was asked for at
+    /// ([`Level::source`]).
+    pub fn out_of(mut self, source: Rect) -> Self {
+        self.levels[0].source = Some(source);
+        self
     }
 
     /// A finger came down on level `depth`, at `y` in the window, at `now`
@@ -643,23 +716,39 @@ impl Menu {
             return false;
         };
         let mut level = Level::new(entries.clone(), parent.sizes);
+        level.fit(self.viewport.0);
         let w = level.width;
         let z = parent.sizes;
+        let row = parent.row(i);
         let right = parent.left + parent.width - z.overlap;
-        level.left = if right + w > self.viewport.0 - z.margin {
-            // No room to the right: to the left of the parent instead.
-            (parent.left - w + z.overlap).max(z.margin)
-        } else {
-            right
-        };
-        // Its first item level with the parent's.
-        level.stand(
-            parent.top + parent.entry_top(i) - z.pad,
+        let left = parent.left - w + z.overlap;
+        let (room_top, room_bottom) = (
             self.clear.0 + z.margin,
             self.viewport.1 - self.clear.1 - z.margin,
         );
+        if right + w <= self.viewport.0 - z.margin {
+            level.left = right;
+        } else if left >= z.margin {
+            // No room to the right: to the left of the parent instead.
+            level.left = left;
+        } else {
+            // Nor to the left, on a phone: over the parent, under the row
+            // that opened it, which is left showing to shut it again.
+            level.over = true;
+            level.left = (parent.left + (parent.width - w) / 2.0)
+                .min(self.viewport.0 - z.margin - w)
+                .max(z.margin);
+        }
+        if level.over {
+            level.stand(row.1 + row.3, room_top, room_bottom);
+        } else {
+            // Its first item level with the parent's.
+            level.stand(row.1 - z.pad, room_top, room_bottom);
+        }
+        level.source = Some(row);
         self.levels.truncate(depth + 1);
         self.levels.push(level);
+        self.opened = self.presses;
         true
     }
 
@@ -674,6 +763,7 @@ impl Menu {
     pub fn press(&mut self) {
         self.armed = true;
         self.scrolled = false;
+        self.presses += 1;
     }
 
     /// The pointer let go over entry `i` of level `depth`.
@@ -687,12 +777,31 @@ impl Menu {
         if !self.armed || std::mem::take(&mut self.scrolled) {
             return Outcome::Handled;
         }
+        // A submenu standing over its parent is shut by the row it opened
+        // from, pressed again: nothing else of it may be in reach.
+        let fresh = self.presses <= self.opened + 1;
+        let open_over = self.levels.get(depth + 1).is_some_and(|l| l.over)
+            && self.levels[depth].hot == Some(i)
+            && matches!(
+                self.levels[depth].entries.get(i),
+                Some(Entry::Submenu { .. })
+            );
+        if open_over && !fresh {
+            self.levels.truncate(depth + 1);
+            return Outcome::Handled;
+        }
         if let Some(level) = self.levels.get_mut(depth)
             && matches!(level.entries.get(i), Some(Entry::Palette(_)))
         {
             level.cell = cell;
         }
-        self.activate(depth, i)
+        let opened = self.opened;
+        let outcome = self.activate(depth, i);
+        if self.opened != opened || self.presses == 0 {
+            // Opened by this release: the next press on its row shuts it.
+            self.opened = self.presses.saturating_sub(1);
+        }
+        outcome
     }
 
     fn activate(&mut self, depth: usize, i: usize) -> Outcome {
@@ -705,8 +814,12 @@ impl Menu {
                 _ => Outcome::Handled,
             },
             Some(Entry::Submenu { enabled: true, .. }) => {
+                // Already open, by the press this release ends: it stays
+                // as it is, and is not opened anew.
+                let open = self.levels[depth].hot == Some(i) && self.levels.len() > depth + 1;
                 self.levels[depth].hot = Some(i);
-                if self.open_submenu(depth, i) {
+                self.levels.truncate(depth + 2);
+                if open || self.open_submenu(depth, i) {
                     let deeper = depth + 1;
                     let first = self.levels[deeper].step(None, true);
                     self.levels[deeper].light(first, 0);
@@ -940,10 +1053,14 @@ mod tests {
     #[test]
     fn a_menu_taller_than_the_room_is_that_tall_and_scrolls() {
         // A phone: 440 by 956, the status bar's 62 and the home bar's 34
-        // kept clear, and more rows than fit between them.
+        // kept clear, and more rows than fit between them, in a menu let
+        // take all the room there is.
         let many: Vec<Entry> = (0..30).map(|i| Item::new(i, "Row").into()).collect();
         let page = (440.0, 956.0);
-        let z = Sizes::TOUCH;
+        let z = Sizes {
+            tall: 1.0,
+            ..Sizes::TOUCH
+        };
         let mut m = Menu::open_clear(many.clone(), (40.0, 300.0), 0.0, page, (62.0, 34.0), z);
         let l = &m.levels[0];
         assert!(l.height() > page.1);
@@ -960,6 +1077,175 @@ mod tests {
         let few: Vec<Entry> = many.into_iter().take(4).collect();
         let m = Menu::open_clear(few, (40.0, 0.0), 0.0, page, (62.0, 34.0), z);
         assert_eq!((m.levels[0].top, m.levels[0].clip), (62.0 + z.margin, None));
+    }
+
+    /// A phone, 402 by 874, its status bar's 62 and its home bar's 34 kept
+    /// clear.
+    const PHONE: (f64, f64) = (402.0, 874.0);
+    const KEPT: (f64, f64) = (62.0, 34.0);
+
+    /// Under a finger a menu is as wide as its longest row and no wider
+    /// than its limit, which is well inside a phone; a row longer than
+    /// that is cut short, not the menu widened to the screen.
+    #[test]
+    fn a_fingers_menu_is_as_wide_as_its_longest_row_and_well_inside_a_phone() {
+        let z = Sizes::TOUCH;
+        let open = |entries: Vec<Entry>| {
+            Menu::open_clear(entries, (300.0, 120.0), 44.0, PHONE, KEPT, z)
+                .levels
+                .remove(0)
+        };
+        let short = open(vec![
+            Item::new(1, "Copy").into(),
+            Item::new(2, "Paste").into(),
+        ]);
+        assert_eq!(short.width, z.min_width);
+        let middling = open(vec![
+            Item::new(1, "Copy").into(),
+            Item::new(2, "Move to Another Folder").into(),
+        ]);
+        assert_eq!(middling.width, 22.0 * z.char + z.gutters);
+        assert!(middling.width > z.min_width && middling.width < z.max_width);
+        let long = open(vec![
+            Entry::header("The Harbour at Low Tide, in October, Before the Boats Came In"),
+            Item::new(1, "Copy").into(),
+        ]);
+        assert_eq!(long.width, z.max_width);
+        // Clearly narrower than the phone, and inside it with its margins.
+        assert!(long.width <= 0.7 * PHONE.0, "{}", long.width);
+        assert_eq!(long.left + long.width, PHONE.0 - z.margin);
+        // A palette of four still has its cells their narrowest width.
+        let four = open(palette());
+        let inside = four.width - 2.0 * 6.0 - 3.0 * 2.0;
+        assert!(inside / 4.0 >= z.cell, "{}", four.width);
+        // A page narrower than the limit: the page less its margins.
+        let narrow = Menu::open(palette(), (0.0, 0.0), 0.0, (240.0, 600.0), z);
+        assert_eq!(narrow.levels[0].width, 240.0 - 2.0 * z.margin);
+        // A host's own limit.
+        let wide = Sizes {
+            max_width: 340.0,
+            ..z
+        };
+        let m = Menu::open(
+            vec![Entry::header(
+                "The Harbour at Low Tide, in October, Before the Boats Came In",
+            )],
+            (0.0, 0.0),
+            0.0,
+            PHONE,
+            wide,
+        );
+        assert_eq!(m.levels[0].width, 340.0);
+    }
+
+    /// Under a finger a menu is no taller than half the room the page has
+    /// for it, and scrolls past that; it opens over its control where that
+    /// much does not fit under it. A host may give it more.
+    #[test]
+    fn a_fingers_menu_is_no_taller_than_half_the_room_and_scrolls() {
+        let z = Sizes::TOUCH;
+        let many: Vec<Entry> = (0..30).map(|i| Item::new(i, "Row").into()).collect();
+        let room = PHONE.1 - KEPT.0 - KEPT.1 - 2.0 * z.margin;
+        let m = Menu::open_clear(many.clone(), (40.0, 150.0), 44.0, PHONE, KEPT, z);
+        let l = &m.levels[0];
+        assert_eq!(l.clip, Some(room / 2.0));
+        assert_eq!(l.shown(), room / 2.0);
+        assert_eq!(l.top, 150.0, "under its control");
+        assert!(l.reach() > 100.0, "and the rest scrolls");
+        // Near the bottom, half the room does not fit under the control:
+        // over it.
+        let m = Menu::open_clear(many.clone(), (40.0, 800.0), 44.0, PHONE, KEPT, z);
+        let l = &m.levels[0];
+        assert_eq!(l.top + l.shown(), 800.0 - 44.0);
+        // One whose rows fit in half the room is not clipped.
+        let few: Vec<Entry> = many.iter().take(6).cloned().collect();
+        let m = Menu::open_clear(few, (40.0, 150.0), 44.0, PHONE, KEPT, z);
+        assert_eq!(m.levels[0].clip, None);
+        // The keyboard up, 336 of the page: half of what is left.
+        let m = Menu::open_clear(many.clone(), (40.0, 100.0), 44.0, PHONE, (62.0, 336.0), z);
+        assert_eq!(
+            m.levels[0].clip,
+            Some((PHONE.1 - 62.0 - 336.0 - 2.0 * z.margin) / 2.0)
+        );
+        // A host that lets it take seven tenths.
+        let more = Sizes { tall: 0.7, ..z };
+        let m = Menu::open_clear(many.clone(), (40.0, 100.0), 44.0, PHONE, KEPT, more);
+        assert_eq!(m.levels[0].clip, Some(room * 0.7));
+        // A pointer's menu takes all the room, as it did.
+        let r = Sizes::REGULAR;
+        let m = Menu::open_clear(many, (40.0, 0.0), 0.0, (800.0, 400.0), (0.0, 0.0), r);
+        assert_eq!(m.levels[0].clip, Some(400.0 - 2.0 * r.margin));
+    }
+
+    /// On a phone a submenu has no room beside its parent: it stands over
+    /// it, under the row that opened it, inside the page, and that row
+    /// pressed again shuts it. Where there is room beside, it stands there.
+    #[test]
+    fn a_submenu_with_no_room_beside_stands_over_its_parent() {
+        let z = Sizes::TOUCH;
+        // A menu with a row long enough to be most of a phone's width.
+        let mut wide = entries();
+        wide.push(Item::new(3, "Move to Another Folder…").into());
+        let mut m = Menu::open_clear(wide, (200.0, 120.0), 44.0, PHONE, KEPT, z);
+        // A finger: down on the row, which opens it, and up.
+        m.hover(0, 3);
+        m.press();
+        assert_eq!(m.release(0, 3), Outcome::Handled);
+        assert_eq!(m.levels.len(), 2);
+        let (parent, sub) = (&m.levels[0], &m.levels[1]);
+        assert!(sub.over);
+        assert!(sub.left >= z.margin && sub.left + sub.width <= PHONE.0 - z.margin);
+        let row = parent.row(3);
+        assert_eq!(sub.top, row.1 + row.3, "under the row that opened it");
+        assert_eq!(sub.source, Some(row), "and out of it");
+        assert_eq!(m.release(1, 1), Outcome::Pick(11));
+        // The row again shuts it, and again opens it.
+        m.press();
+        assert_eq!(m.release(0, 3), Outcome::Handled);
+        assert_eq!(m.levels.len(), 1);
+        m.press();
+        assert_eq!(m.release(0, 3), Outcome::Handled);
+        assert_eq!(m.levels.len(), 2);
+        // A row of the parent still in reach is chosen from it.
+        m.hover(0, 0);
+        assert_eq!(m.levels.len(), 1);
+        m.press();
+        assert_eq!(m.release(0, 0), Outcome::Pick(1));
+
+        // At the page's left edge there is room to the right of the parent.
+        let mut m = Menu::open_clear(entries(), (0.0, 120.0), 44.0, PHONE, KEPT, z);
+        m.hover(0, 3);
+        let (parent, sub) = (&m.levels[0], &m.levels[1]);
+        assert!(!sub.over);
+        assert_eq!(sub.left, parent.left + parent.width - z.overlap);
+        // And at its right edge, to the left.
+        let mut m = Menu::open_clear(entries(), (400.0, 120.0), 44.0, PHONE, KEPT, z);
+        m.hover(0, 3);
+        let (parent, sub) = (&m.levels[0], &m.levels[1]);
+        assert!(!sub.over);
+        assert_eq!(sub.left, parent.left - sub.width + z.overlap);
+        // Beside its parent, the row pressed again leaves it open.
+        m.press();
+        m.release(0, 3);
+        m.press();
+        m.release(0, 3);
+        assert_eq!(m.levels.len(), 2);
+    }
+
+    /// A submenu of a parent that is scrolled opens by its row where the
+    /// row is drawn, not where it would be unscrolled.
+    #[test]
+    fn a_scrolled_parents_submenu_opens_by_its_row() {
+        let z = Sizes::TOUCH;
+        let mut many: Vec<Entry> = (0..30).map(|i| Item::new(i, "Row").into()).collect();
+        many.push(Entry::submenu("More", vec![Item::new(99, "Last").into()]));
+        let mut m = Menu::open_clear(many, (0.0, 150.0), 44.0, PHONE, KEPT, z);
+        m.wheel(0, 1e6);
+        m.hover(0, 30);
+        let (parent, sub) = (&m.levels[0], &m.levels[1]);
+        let row = parent.row(30);
+        assert!(row.1 >= parent.top && row.1 + row.3 <= parent.top + parent.shown() + 1.0);
+        assert_eq!(sub.top, row.1 - z.pad);
     }
 
     #[test]

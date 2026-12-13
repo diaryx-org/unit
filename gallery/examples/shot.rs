@@ -16,6 +16,11 @@
 //! pressed once the last has settled, and the page is then drawn as it is
 //! `UNIT_SHOT_AFTER` seconds after the last (0.08, say: a change part-way),
 //! its motion running. With `UNIT_SHOT_HOLD` set the press is held, not let go.
+//! `UNIT_SHOT_FINGER` makes the presses a finger's. `UNIT_SHOT_WHEEL` names an
+//! element and how far the wheel turns over it after the presses
+//! (`.unit-menu:200`: an open menu scrolled down 200). `UNIT_GLASS` draws the
+//! theme with its floats and bars of glass, and `UNIT_SHOT_SIZE=402x874` is a
+//! phone.
 
 use std::sync::Arc;
 use std::task::{Context, Waker};
@@ -25,8 +30,8 @@ use anyrender_vello_gpu::VelloGpuImageRenderer;
 use atomic_refcell::AtomicRefCell;
 use blitz_dom::{Document, DocumentConfig};
 use blitz_traits::events::{
-    BlitzPointerEvent, BlitzPointerId, MouseEventButton, MouseEventButtons, PointerCoords,
-    PointerDetails, UiEvent,
+    BlitzPointerEvent, BlitzPointerId, BlitzWheelDelta, BlitzWheelEvent, BlitzWheelPhase,
+    BlitzWheelSource, MouseEventButton, MouseEventButtons, PointerCoords, PointerDetails, UiEvent,
 };
 use blitz_traits::shell::{ColorScheme, Viewport};
 use dioxus::prelude::*;
@@ -181,6 +186,8 @@ fn main() {
             event
         };
         doc.handle_ui_event(UiEvent::PointerMove(event(MouseEventButtons::None)));
+        // The pointer is over it a frame before it presses, as a hand's is.
+        at(&mut doc, now);
         doc.handle_ui_event(UiEvent::PointerDown(event(if secondary {
             MouseEventButtons::Secondary
         } else {
@@ -195,8 +202,39 @@ fn main() {
         now += if last {
             env("UNIT_SHOT_AFTER").parse().unwrap_or(10.0)
         } else {
+            // What times itself by the system's clock, not the page's, has
+            // settled too: a menu takes no pointer while it pours.
+            std::thread::sleep(std::time::Duration::from_millis(300));
             10.0
         };
+        at(&mut doc, now);
+    }
+
+    // `UNIT_SHOT_WHEEL=.unit-menu:200`: the wheel over that element, so far down.
+    if let Some((selector, by)) = env("UNIT_SHOT_WHEEL").rsplit_once(':') {
+        let (x, y, scrolled) = {
+            let inner = doc.inner.borrow();
+            let r = inner
+                .get_client_bounding_rect(find(&inner, selector))
+                .unwrap();
+            (
+                (r.x + r.width / 2.0) as f32,
+                (r.y + r.height / 2.0) as f32,
+                inner.viewport_scroll().y as f32,
+            )
+        };
+        let over = pointer(x, y, scrolled, MouseEventButtons::None);
+        let coords = over.coords;
+        doc.handle_ui_event(UiEvent::PointerMove(over));
+        doc.handle_ui_event(UiEvent::Wheel(BlitzWheelEvent {
+            delta: BlitzWheelDelta::Pixels(0.0, -by.parse::<f64>().unwrap_or(0.0)),
+            phase: BlitzWheelPhase::Moved,
+            source: BlitzWheelSource::Unknown,
+            coords,
+            buttons: MouseEventButtons::None,
+            mods: Modifiers::empty(),
+            element: Default::default(),
+        }));
         at(&mut doc, now);
     }
 

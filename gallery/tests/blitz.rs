@@ -3899,3 +3899,160 @@ fn lines_thrown_go_on_and_lines_set_down_stay() {
     }
     assert!(top(&doc) < -100.0, "{}", top(&doc));
 }
+
+/// Where a menu is drawn by its `transform`: its own box, scaled and moved
+/// from its top left corner, as left, top, width and height.
+fn drawn(doc: &DioxusDocument, node: NodeId) -> (f64, f64, f64, f64) {
+    let (x, y, w, h) = rect(doc, node);
+    let transform = doc.inner.borrow().resolved_style_value(node, "transform");
+    if transform == "none" {
+        return (x, y, w, h);
+    }
+    let m: Vec<f64> = transform
+        .trim_start_matches("matrix(")
+        .trim_end_matches(')')
+        .split(',')
+        .map(|v| v.trim().parse().unwrap_or(f64::NAN))
+        .collect();
+    assert_eq!(m.len(), 6, "{transform}");
+    (x + m[4], y + m[5], w * m[0], h * m[3])
+}
+
+/// Where the theme's floats are glass, a menu pours: it starts as the button
+/// that opened it, the button's own box and round, grows from there into its
+/// place, and shut goes back into the button; the menu's own box, which is
+/// what is read and pressed, is its resting one throughout. Any other theme's
+/// menu grows from its corner, as it did.
+#[test]
+fn a_glass_menu_pours_out_of_its_button_and_back_into_it() {
+    let mut doc = page_moving(1200, 800);
+    let edit = find(&doc, "button", "Edit");
+    // The pointer comes to the button before it presses it.
+    let hover = |doc: &mut DioxusDocument| {
+        let (x, y, w, h) = rect(doc, edit);
+        doc.handle_ui_event(UiEvent::PointerMove(pointer(
+            BlitzPointerId::MOUSE,
+            x + w / 2.0,
+            y + h / 2.0,
+            MouseEventButtons::None,
+        )));
+        at_time(doc, 0.0);
+    };
+    // Unit's own theme: no pour.
+    hover(&mut doc);
+    click(&mut doc, edit);
+    let menu = first(&doc, ".unit-menu");
+    let class = |doc: &DioxusDocument, node: NodeId| {
+        let inner = doc.inner.borrow();
+        inner
+            .get_node(node)
+            .unwrap()
+            .attr(blitz_dom::local_name!("class"))
+            .unwrap_or("")
+            .to_string()
+    };
+    assert_eq!(class(&doc, menu), "unit-menu");
+    let primary = find(&doc, "button", "Primary");
+    click(&mut doc, primary);
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    at_time(&mut doc, 0.0);
+
+    let glass = find(&doc, ".unit-segment", "Glass");
+    click(&mut doc, glass);
+    at_time(&mut doc, 0.0);
+    hover(&mut doc);
+    let button = rect(&doc, edit);
+    click(&mut doc, edit);
+    assert_eq!(class(&doc, menu), "unit-menu unit-pours");
+    at_time(&mut doc, 0.0);
+    let rest = rect(&doc, menu);
+    assert_eq!(rest.0, button.0, "under the button's left edge");
+    assert!(
+        (rest.1 - (button.1 + button.3)).abs() < 1.0,
+        "and its bottom"
+    );
+    // It starts as the button: its box, to a pixel, and as round as a drop.
+    let start = drawn(&doc, menu);
+    for (a, b) in [
+        (start.0, button.0),
+        (start.1, button.1),
+        (start.2, button.2),
+        (start.3, button.3),
+    ] {
+        assert!(
+            (a - b).abs() < 1.0,
+            "{start:?} is not the button, {button:?}"
+        );
+    }
+    let radius = |doc: &DioxusDocument| {
+        let value = doc
+            .inner
+            .borrow()
+            .resolved_style_value(menu, "border-top-left-radius");
+        let mut parts = value
+            .split(' ')
+            .map(|v| v.trim_end_matches("px").parse::<f64>().unwrap());
+        let x = parts.next().unwrap();
+        (x, parts.next().unwrap_or(x))
+    };
+    let (rx, ry) = radius(&doc);
+    let scale = (start.2 / rest.2, start.3 / rest.3);
+    assert!(
+        (rx * scale.0 - button.3 / 2.0).abs() < 0.5 && (ry * scale.1 - button.3 / 2.0).abs() < 0.5,
+        "its ends are round, half its height: {rx} {ry}"
+    );
+    assert_eq!(opacity(&doc, menu), 1.0, "glass does not fade");
+    let rows = first(&doc, ".unit-menu-rows");
+    assert_eq!(opacity(&doc, rows), 0.0, "its rows are not yet seen");
+    // Part-way it is between the two, and never anywhere but its place to
+    // what reads it.
+    at_time(&mut doc, 0.08);
+    let during = drawn(&doc, menu);
+    assert!(
+        during.2 > start.2 && during.2 < rest.2 && during.3 > start.3 && during.3 < rest.3,
+        "{start:?} → {during:?} → {rest:?}"
+    );
+    assert!(
+        during.1 > start.1 && during.1 < rest.1,
+        "it falls from the button"
+    );
+    assert_eq!(rect(&doc, menu), rest);
+    // And it ends in its place, with the menu's own corners, its rows clear.
+    at_time(&mut doc, 2.0);
+    assert_eq!(drawn(&doc, menu), rest);
+    let corner = radius(&doc);
+    assert_eq!(corner.0, corner.1);
+    assert!(corner.0 < rx, "{corner:?}");
+    assert_eq!(opacity(&doc, rows), 1.0);
+
+    // Shut, a drawing of it goes back into the button, and is gone. (The
+    // press is made at the clock's own time: its motion starts from then.)
+    let (x, y, w, h) = rect(&doc, primary);
+    for buttons in [MouseEventButtons::Primary, MouseEventButtons::None] {
+        let at = pointer(BlitzPointerId::MOUSE, x + w / 2.0, y + h / 2.0, buttons);
+        doc.handle_ui_event(if buttons == MouseEventButtons::None {
+            UiEvent::PointerUp(at)
+        } else {
+            UiEvent::PointerDown(at)
+        });
+        at_time(&mut doc, 2.0);
+    }
+    assert!(!displayed(&doc, menu), "the menu itself is closed");
+    let going = first(&doc, ".unit-menu.unit-leaving");
+    assert_eq!(class(&doc, going), "unit-menu unit-pours unit-leaving");
+    assert!(displayed(&doc, going), "drawn going");
+    at_time(&mut doc, 2.09);
+    let back = drawn(&doc, going);
+    assert!(
+        back.2 < rest.2 && back.3 < rest.3 && back.1 < rest.1,
+        "{back:?}"
+    );
+    let visibility =
+        |doc: &DioxusDocument| doc.inner.borrow().resolved_style_value(going, "visibility");
+    assert_eq!(visibility(&doc), "visible");
+    at_time(&mut doc, 3.0);
+    assert_eq!(visibility(&doc), "hidden", "gone when its motion ends");
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    at_time(&mut doc, 3.0);
+    assert!(!displayed(&doc, going), "taken away");
+}

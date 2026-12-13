@@ -118,6 +118,10 @@ impl Palette {
         ..Palette::LIGHT
     };
 
+    /// Its glass is thin: a dark tint over a dark page hides what a light
+    /// tint as heavy over a light page shows, so it is about two thirds of
+    /// the light glass's weight, and its edge a little brighter to tell the
+    /// pane from the page.
     pub const DARK: Palette = Palette {
         bg: "#1c1c1e",
         surface: "#2a2a2c",
@@ -140,10 +144,10 @@ impl Palette {
         selection: "#2b4a7a",
         shadow: "rgba(0, 0, 0, 0.5)",
         shadow_soft: "rgba(0, 0, 0, 0.3)",
-        glass: "rgba(44, 44, 48, 0.45)",
-        glass_edge: "rgba(255, 255, 255, 0.14)",
-        glass_lit: "rgba(255, 255, 255, 0.4)",
-        glass_thick: "rgba(44, 44, 48, 0.74)",
+        glass: "rgba(44, 44, 48, 0.32)",
+        glass_edge: "rgba(255, 255, 255, 0.18)",
+        glass_lit: "rgba(255, 255, 255, 0.32)",
+        glass_thick: "rgba(44, 44, 48, 0.52)",
     };
 
     /// [`Theme::soft`]'s light: Diaryx's warm paper and ink, its blue.
@@ -202,10 +206,10 @@ impl Palette {
         selection: "#28456b",
         shadow: "rgba(0, 0, 0, 0.55)",
         shadow_soft: "rgba(0, 0, 0, 0.25)",
-        glass: "rgba(48, 45, 42, 0.45)",
-        glass_edge: "rgba(255, 255, 255, 0.14)",
-        glass_lit: "rgba(255, 255, 255, 0.4)",
-        glass_thick: "rgba(48, 45, 42, 0.74)",
+        glass: "rgba(48, 45, 42, 0.32)",
+        glass_edge: "rgba(255, 255, 255, 0.18)",
+        glass_lit: "rgba(255, 255, 255, 0.32)",
+        glass_thick: "rgba(48, 45, 42, 0.52)",
     };
 
     /// [`Theme::sharp`]'s light: white, black ink, and rules in between.
@@ -592,6 +596,13 @@ impl Shape {
             bar_shadow: "var(--unit-float-shadow)",
             ..self
         }
+    }
+
+    /// Whether what floats is glass: a float frosts the page under it, and
+    /// the theme has glass to make it of. A menu of glass pours out of the
+    /// control that opened it (`layer.rs`).
+    pub fn floats_glass(&self) -> bool {
+        self.float_filter != "none" && self.glass_filter != "none"
     }
 
     fn entries(&self) -> [(&'static str, String); 26] {
@@ -1037,6 +1048,11 @@ impl Theme {
         // The safe area over a navigation bar and under a tab bar: none, until
         // a bar names its own.
         s.push_str("  --unit-safe-top: 0px;\n  --unit-safe-bottom: 0px;\n");
+        // Where a menu that pours starts from: nowhere but its own place,
+        // until a level names the box it opened out of (`layer.rs`).
+        s.push_str("  --unit-pour-x: 0px;\n  --unit-pour-y: 0px;\n");
+        s.push_str("  --unit-pour-sx: 1;\n  --unit-pour-sy: 1;\n");
+        s.push_str("  --unit-pour-rx: 0px;\n  --unit-pour-ry: 0px;\n");
         for (name, value) in self.shape.entries() {
             let _ = writeln!(s, "  --unit-{name}: {value};");
         }
