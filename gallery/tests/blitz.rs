@@ -22,6 +22,18 @@ use dioxus::prelude::*;
 use dioxus_native::DioxusDocument;
 use keyboard_types::{Code, Key, Location, Modifiers, NamedKey};
 
+/// A page in the face the canvas build carries, for every family a stylesheet
+/// names, and none of the machine's: how wide a word is, and so whether a
+/// label fits, is then the same on every machine. CI's own face is wider.
+fn in_inter() -> DocumentConfig {
+    DocumentConfig {
+        font_ctx: Some(blitz_dom::build_single_font_ctx(include_bytes!(
+            "../blitz/InterVariable.ttf"
+        ))),
+        ..Default::default()
+    }
+}
+
 /// A window's size, as its host tells unit.
 #[derive(Props, Clone, PartialEq)]
 struct Window {
@@ -46,7 +58,7 @@ fn page(width: u32, height: u32) -> DioxusDocument {
             height: height as f64,
         },
     );
-    let mut doc = DioxusDocument::new(vdom, DocumentConfig::default());
+    let mut doc = DioxusDocument::new(vdom, in_inter());
     doc.inner
         .borrow_mut()
         .set_viewport(Viewport::new(width, height, 1.0, ColorScheme::Light));
@@ -1997,7 +2009,7 @@ fn AWrittenNote() -> Element {
 /// its content, as a browser's does, and not from a `value`.
 #[test]
 fn a_text_area_shows_what_it_already_holds() {
-    let mut doc = DioxusDocument::new(VirtualDom::new(AWrittenNote), DocumentConfig::default());
+    let mut doc = DioxusDocument::new(VirtualDom::new(AWrittenNote), in_inter());
     doc.inner
         .borrow_mut()
         .set_viewport(Viewport::new(800, 600, 1.0, ColorScheme::Light));
@@ -3563,7 +3575,7 @@ fn page_moving(width: u32, height: u32) -> DioxusDocument {
             height: height as f64,
         },
     );
-    let mut doc = DioxusDocument::new(vdom, DocumentConfig::default());
+    let mut doc = DioxusDocument::new(vdom, in_inter());
     doc.inner
         .borrow_mut()
         .set_viewport(Viewport::new(width, height, 1.0, ColorScheme::Light));
@@ -4501,7 +4513,7 @@ fn presented(shows: bool) -> (DioxusDocument, std::rc::Rc<Asked>) {
         asked: asked.clone(),
     };
     let vdom = VirtualDom::new_with_props(PresentedPage, props);
-    let mut doc = DioxusDocument::new(vdom, DocumentConfig::default());
+    let mut doc = DioxusDocument::new(vdom, in_inter());
     doc.inner
         .borrow_mut()
         .set_viewport(Viewport::new(600, 400, 1.0, ColorScheme::Light));
@@ -4638,7 +4650,7 @@ fn Steps() -> Element {
 fn motion_steps_with_the_hosts_frames() {
     let page = |frames: Option<Frames>| {
         let vdom = VirtualDom::new(Stepping).with_root_context(frames);
-        let mut doc = DioxusDocument::new(vdom, DocumentConfig::default());
+        let mut doc = DioxusDocument::new(vdom, in_inter());
         doc.initial_build();
         settle(&mut doc);
         doc
