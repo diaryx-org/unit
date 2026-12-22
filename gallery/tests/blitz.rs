@@ -4551,3 +4551,219 @@ fn unit_draws_a_menu_the_system_does_not() {
     assert!(asked.menus.borrow().is_empty(), "the system was asked");
     assert!(menu_open(&doc));
 }
+
+/// Real time going by, for what unit moves itself: a lens goes by the
+/// system's clock and not the page's.
+fn wait(doc: &mut DioxusDocument, seconds: f64) {
+    let from = std::time::Instant::now();
+    while from.elapsed().as_secs_f64() < seconds {
+        std::thread::sleep(std::time::Duration::from_millis(8));
+        settle(doc);
+    }
+}
+
+/// The page in the Glass theme, moving: where controls have a lens.
+fn page_of_glass(width: u32, height: u32) -> DioxusDocument {
+    let mut doc = page_moving(width, height);
+    let glass = find(&doc, ".unit-segment", "Glass");
+    click(&mut doc, glass);
+    wait(&mut doc, 0.3);
+    doc
+}
+
+/// A pointer event of `id` at a point of the window.
+fn press_at(doc: &mut DioxusDocument, id: BlitzPointerId, x: f64, y: f64) {
+    let event = |buttons| pointer(id, x, y, buttons);
+    doc.handle_ui_event(UiEvent::PointerMove(event(MouseEventButtons::None)));
+    doc.handle_ui_event(UiEvent::PointerDown(event(MouseEventButtons::Primary)));
+    settle(doc);
+}
+
+fn drag_to(doc: &mut DioxusDocument, id: BlitzPointerId, from: (f64, f64), to: (f64, f64)) {
+    for i in 1..=6 {
+        let part = f64::from(i) / 6.0;
+        let (x, y) = (
+            from.0 + (to.0 - from.0) * part,
+            from.1 + (to.1 - from.1) * part,
+        );
+        let event = pointer(id, x, y, MouseEventButtons::Primary);
+        doc.handle_ui_event(UiEvent::PointerMove(event));
+        settle(doc);
+    }
+}
+
+fn let_go(doc: &mut DioxusDocument, id: BlitzPointerId, x: f64, y: f64) {
+    let event = pointer(id, x, y, MouseEventButtons::None);
+    doc.handle_ui_event(UiEvent::PointerUp(event));
+    settle(doc);
+}
+
+fn middle(doc: &DioxusDocument, node: NodeId) -> (f64, f64) {
+    let (x, y, w, h) = rect(doc, node);
+    (x + w / 2.0, y + h / 2.0)
+}
+
+fn lenses(doc: &DioxusDocument) -> Vec<NodeId> {
+    let inner = doc.inner.borrow();
+    let lit = inner.query_selector_all(".unit-lens.lit").unwrap();
+    lit.into_iter().collect()
+}
+
+fn has_class(doc: &DioxusDocument, node: NodeId, class: &str) -> bool {
+    let inner = doc.inner.borrow();
+    let node = inner.get_node(node).unwrap();
+    node.attr(blitz_dom::local_name!("class"))
+        .is_some_and(|c| c.split_whitespace().any(|c| c == class))
+}
+
+/// Pressed, a switch's knob is a lens larger than it; dragged across, the
+/// switch turns once, as it is let go; and the lens settles and is gone.
+#[test]
+fn a_glass_switch_is_dragged_across_under_a_lens() {
+    for id in [BlitzPointerId::MOUSE, BlitzPointerId::finger(1)] {
+        let mut doc = page_of_glass(1200, 800);
+        let switch = first(&doc, ".unit-switch");
+        let knob = first(&doc, ".unit-switch-knob");
+        let (_, _, kw, _) = rect(&doc, knob);
+        let track = first(&doc, ".unit-switch-track");
+        let at = middle(&doc, track);
+        assert!(!has_class(&doc, switch, "on"));
+        assert!(lenses(&doc).is_empty(), "none at rest");
+
+        press_at(&mut doc, id, at.0, at.1);
+        drag_to(&mut doc, id, at, (at.0 + 30.0, at.1));
+        wait(&mut doc, 0.35);
+        let lit = lenses(&doc);
+        assert_eq!(lit.len(), 1);
+        assert!(rect(&doc, lit[0]).2 > kw * 1.3, "lifted, it is larger");
+        assert!(has_class(&doc, switch, "on"), "drawn as it will be");
+        let checked = |doc: &DioxusDocument| {
+            let inner = doc.inner.borrow();
+            let node = inner.get_node(switch).unwrap();
+            node.attrs()
+                .unwrap()
+                .iter()
+                .any(|a| &*a.name.local == "aria-checked" && &*a.value == "true")
+        };
+        assert!(!checked(&doc), "and not yet turned");
+
+        // Let go well off the switch: the drag is still its own.
+        let_go(&mut doc, id, at.0 + 30.0, at.1 + 200.0);
+        assert!(checked(&doc), "turned as it is let go");
+        wait(&mut doc, 1.6);
+        assert!(lenses(&doc).is_empty(), "and the lens has gone");
+        assert!(checked(&doc), "turned once, and not back by a click");
+
+        // Dragged there and back, it is as it was.
+        press_at(&mut doc, id, at.0, at.1);
+        drag_to(&mut doc, id, at, (at.0 - 30.0, at.1));
+        drag_to(&mut doc, id, (at.0 - 30.0, at.1), at);
+        let_go(&mut doc, id, at.0, at.1);
+        assert!(checked(&doc));
+
+        // And a plain press still turns it.
+        tap_by(&mut doc, switch, id);
+        assert!(!checked(&doc));
+        assert_eq!(lenses(&doc).len(), 1, "under a lens too");
+    }
+}
+
+/// The chosen segment is picked up and carried along; another is only
+/// pressed.
+#[test]
+fn a_glass_segment_is_carried_to_another() {
+    let mut doc = page_of_glass(1200, 800);
+    let mouse = BlitzPointerId::MOUSE;
+    let (day, week, month) = (
+        find(&doc, ".unit-segment", "Day"),
+        find(&doc, ".unit-segment", "Week"),
+        find(&doc, ".unit-segment", "Month"),
+    );
+    click(&mut doc, day);
+    wait(&mut doc, 1.5);
+    assert!(has_class(&doc, day, "on"));
+    let (from, to) = (middle(&doc, day), middle(&doc, month));
+    press_at(&mut doc, mouse, from.0, from.1);
+    drag_to(&mut doc, mouse, from, to);
+    wait(&mut doc, 0.5);
+    let lens = lenses(&doc);
+    assert_eq!(lens.len(), 1);
+    assert!((middle(&doc, lens[0]).0 - to.0).abs() < 1.0, "over Month");
+    let_go(&mut doc, mouse, to.0, to.1);
+    assert!(has_class(&doc, month, "on") && !has_class(&doc, day, "on"));
+    wait(&mut doc, 1.5);
+    assert!(lenses(&doc).is_empty());
+
+    // Not the chosen one: it is not picked up, and nothing is chosen by
+    // carrying it.
+    let from = middle(&doc, week);
+    press_at(&mut doc, mouse, from.0, from.1);
+    assert!(lenses(&doc).is_empty());
+    let_go(&mut doc, mouse, from.0, from.1);
+    assert!(has_class(&doc, week, "on"), "but it is pressed");
+}
+
+/// A finger that sets off down the page from a control is scrolling: it
+/// lifts no lens, and turns nothing.
+#[test]
+fn a_finger_scrolling_off_a_glass_switch_leaves_it_alone() {
+    let mut doc = page_of_glass(1200, 400);
+    let finger = BlitzPointerId::finger(1);
+    let switch = first(&doc, ".unit-switch");
+    let at = middle(&doc, switch);
+    press_at(&mut doc, finger, at.0, at.1);
+    drag_to(&mut doc, finger, at, (at.0 + 2.0, at.1 - 80.0));
+    wait(&mut doc, 0.3);
+    assert!(lenses(&doc).is_empty());
+    let_go(&mut doc, finger, at.0 + 2.0, at.1 - 80.0);
+    assert!(!has_class(&doc, switch, "on"));
+}
+
+/// A slider's lens is where its value is, and a tab bar's goes with the
+/// finger to the place it is let go over.
+#[test]
+fn a_sliders_and_a_tab_bars_lens_follow_the_finger() {
+    let mut doc = page_of_glass(1200, 4000);
+    let finger = BlitzPointerId::finger(1);
+    let thumb = first(&doc, ".unit-slider-thumb");
+    let from = middle(&doc, thumb);
+    press_at(&mut doc, finger, from.0, from.1);
+    drag_to(&mut doc, finger, from, (from.0 + 40.0, from.1));
+    wait(&mut doc, 0.6);
+    let lens = lenses(&doc);
+    assert_eq!(lens.len(), 1);
+    assert!((middle(&doc, lens[0]).0 - from.0 - 40.0).abs() < 3.0);
+    let_go(&mut doc, finger, from.0 + 40.0, from.1);
+    wait(&mut doc, 1.5);
+    assert!(lenses(&doc).is_empty());
+    assert!((middle(&doc, thumb).0 - from.0 - 40.0).abs() < 3.0);
+
+    let (shelf, share) = (
+        labelled(&doc, ".unit-tabbar-item", "Shelf"),
+        labelled(&doc, ".unit-tabbar-item", "Share"),
+    );
+    let (from, to) = (middle(&doc, shelf), middle(&doc, share));
+    press_at(&mut doc, finger, from.0, from.1);
+    drag_to(&mut doc, finger, from, to);
+    wait(&mut doc, 0.3);
+    assert_eq!(lenses(&doc).len(), 1);
+    let_go(&mut doc, finger, to.0, to.1);
+    assert!(has_class(&doc, share, "on"));
+}
+
+/// A theme with no glass has no lens, nor a page that keeps still.
+#[test]
+fn there_is_no_lens_without_glass_or_motion() {
+    let mut doc = page_moving(1200, 800);
+    let track = first(&doc, ".unit-switch-track");
+    let at = middle(&doc, track);
+    press_at(&mut doc, BlitzPointerId::MOUSE, at.0, at.1);
+    wait(&mut doc, 0.1);
+    assert!(lenses(&doc).is_empty());
+    let mut doc = page(1200, 800);
+    let glass = find(&doc, ".unit-segment", "Glass");
+    click(&mut doc, glass);
+    press_at(&mut doc, BlitzPointerId::MOUSE, at.0, at.1);
+    wait(&mut doc, 0.1);
+    assert!(lenses(&doc).is_empty());
+}

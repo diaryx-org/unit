@@ -96,6 +96,23 @@ back; and a pane of a body has one radius for its corners, so a level scaled
 more one way than the other is a little squarer as a drop than its corners
 ask (it starts just inside a pill for that).
 
-Still open from this note: the choice of a segmented control or a
-tab bar as a lens of glass that slides over its pane, which is one pane on
-another, not two side by side; and a body that stretches with its speed.
+**And the choice is a lens, 2026-12-21.** What was still open here: the
+choice of a segmented control or a tab bar, a switch's knob and a slider's
+thumb lift into one pane of glass over the control, which stretches with its
+speed (`src/lens.rs`). Its springs and sizes are UiUi's
+(github.com/ktiays/UiUi, MIT). It moves on springs unit steps itself, since a
+CSS transition sent elsewhere part-way loses its speed. `UNIT_SHOT_HOLD`,
+`UNIT_SHOT_DRAG` and a small `UNIT_SHOT_AFTER` draw it part-way.
+
+What UiUi's has and this does not:
+
+- A frame clock. On Blitz the springs step on the host's sleep of 16 ms and
+  not with the display, so at best about 60 times a second. It wants a frame
+  callback of Blitz's.
+- The rest of the material: a second refraction outside the rim, the colour
+  round it bleeding in, two lights and a ring's shadow. Blitz's glass is one
+  bend and one light.
+- The lens's own copy of the labels, in the accent's colour and larger.
+- A tab bar's resting pill: unit's tab at rest is its colour alone.
+
+None of it has been tried under a finger on a phone.

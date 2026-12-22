@@ -16,6 +16,7 @@
 //! pressed once the last has settled, and the page is then drawn as it is
 //! `UNIT_SHOT_AFTER` seconds after the last (0.08, say: a change part-way),
 //! its motion running. With `UNIT_SHOT_HOLD` set the press is held, not let go.
+//! `UNIT_SHOT_DRAG=60,0` draws it that far right and down first.
 //! `UNIT_SHOT_FINGER` makes the presses a finger's. `UNIT_SHOT_WHEEL` names an
 //! element and how far the wheel turns over it after the presses
 //! (`.unit-menu:200`: an open menu scrolled down 200). `UNIT_GLASS` draws the
@@ -194,13 +195,44 @@ fn main() {
             MouseEventButtons::Primary
         })));
         at(&mut doc, now);
+        // `UNIT_SHOT_DRAG=60,0`: the last press, drawn that far over a fifth
+        // of a second, in the system's time.
+        if let (true, Some((dx, dy))) = (
+            last,
+            env("UNIT_SHOT_DRAG")
+                .split_once(',')
+                .and_then(|(x, y)| Some((x.parse::<f32>().ok()?, y.parse::<f32>().ok()?))),
+        ) {
+            const STEPS: u8 = 12;
+            for i in 1..=STEPS {
+                let part = f32::from(i) / f32::from(STEPS);
+                let to = pointer(
+                    x + dx * part,
+                    y + dy * part,
+                    scrolled,
+                    MouseEventButtons::Primary,
+                );
+                doc.handle_ui_event(UiEvent::PointerMove(to));
+                std::thread::sleep(std::time::Duration::from_millis(16));
+                now += 0.016;
+                at(&mut doc, now);
+            }
+        }
         // `UNIT_SHOT_HOLD`: the last press is not let go.
         if !last || env("UNIT_SHOT_HOLD").is_empty() {
             doc.handle_ui_event(UiEvent::PointerUp(event(MouseEventButtons::None)));
             at(&mut doc, now);
         }
         now += if last {
-            env("UNIT_SHOT_AFTER").parse().unwrap_or(10.0)
+            let after: f64 = env("UNIT_SHOT_AFTER").parse().unwrap_or(10.0);
+            // What unit moves itself, a lens, goes by the system's clock: it
+            // is given the same time, up to where it has come to rest.
+            let from = std::time::Instant::now();
+            while from.elapsed().as_secs_f64() < after.min(1.5) {
+                std::thread::sleep(std::time::Duration::from_millis(8));
+                at(&mut doc, now + from.elapsed().as_secs_f64());
+            }
+            after
         } else {
             // What times itself by the system's clock, not the page's, has
             // settled too: a menu takes no pointer while it pours.

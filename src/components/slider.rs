@@ -11,7 +11,8 @@
 use dioxus::html::{Key, NamedKey};
 use dioxus::prelude::*;
 
-use crate::unit::{Kind, use_focus};
+use crate::lens::{Lens, LensFace, LensGlass, Sizes, use_lens};
+use crate::unit::{Kind, use_focus, use_unit};
 
 /// The most stops a track is divided into.
 pub const STOPS: usize = 100;
@@ -111,9 +112,26 @@ pub fn Slider(
         }
     });
     let n = track.stops();
-    let pct = track.fraction(value) * 100.0;
-    let set = move |i: usize| {
+    let part = track.fraction(value);
+    let unit = use_unit();
+    let lens = use_lens();
+    // Where the slider is on the page, once a press has asked: its left and
+    // its width. And which press asked, and whether it is still down.
+    let mut placed = use_signal(|| None::<(f64, f64)>);
+    let mut down = use_signal(|| false);
+    // The rail's length: the slider's, less half a thumb at each end.
+    let rail = move || {
+        let inset = unit.metrics().thumb.inset;
+        (*placed.peek()).map(|(_, w)| (w - 2.0 * inset).max(0.0))
+    };
+    // The part of the way along the thumb was last sent.
+    let mut sent = use_signal(|| 0.0);
+    let mut set = move |i: usize| {
         let v = track.at(i);
+        sent.set(track.fraction(v));
+        if let Some(rail) = rail() {
+            lens.send(track.fraction(v) * rail, true);
+        }
         if v != value && !disabled {
             onchange.call(v);
         }
@@ -123,7 +141,6 @@ pub fn Slider(
     // and Chrome both capture a touch), so the stops alone would never see
     // it travel. A move anywhere is read against the rail instead.
     let mut mounted = use_signal(|| None::<std::rc::Rc<MountedData>>);
-    let mut placed = use_signal(|| None::<(f64, f64)>);
     // Whether a press on it has begun to drag. From then the window's
     // pointer is the slider's, wherever it wanders: a finger drifts off a
     // rail a few points tall, and Blitz, unlike a browser, sends a finger's
@@ -132,14 +149,29 @@ pub fn Slider(
     // Where the press that may become a drag went down.
     let mut pressed = use_signal(|| None::<(f64, f64)>);
     let taking = if dragging() { "auto" } else { "none" };
-    // The stop under a pointer at `x` along the rail, which is in by half
-    // a thumb (8px) at each end.
-    let follow = move |x: f64| {
+    // The thumb's press is over.
+    let mut lift = move || {
+        down.set(false);
+        lens.lower();
+    };
+    // The lens, off the thumb at `from` and on to where it was sent.
+    let raise = move |from: f64| {
+        let Some(rail) = rail().filter(|_| !disabled && lens.on()) else {
+            return;
+        };
+        let t = unit.metrics().thumb;
+        lens.raise(from * rail, Sizes::knob(t.width, t.height));
+        lens.send(*sent.peek() * rail, true);
+    };
+    // The stop under a pointer at `x` along the rail, which is in by the
+    // thumb's inset at each end.
+    let mut follow = move |x: f64| {
         let Some((left, width)) = *placed.peek() else {
             return;
         };
-        if width > 16.0 {
-            let along = ((x - left - 8.0) / (width - 16.0)).clamp(0.0, 1.0);
+        let inset = unit.metrics().thumb.inset;
+        if width > 2.0 * inset {
+            let along = ((x - left - inset) / (width - 2.0 * inset)).clamp(0.0, 1.0);
             set((along * n as f64).round() as usize);
         }
     };
@@ -161,20 +193,32 @@ pub fn Slider(
             onpointerup: move |_| {
                 pressed.set(None);
                 dragging.set(false);
+                lift();
             },
             onpointercancel: move |_| {
                 pressed.set(None);
                 dragging.set(false);
+                lift();
+            },
+            onpointerleave: move |_| {
+                if !*dragging.peek() {
+                    lift();
+                }
             },
             onpointerdown: move |e: PointerEvent| {
                 let at = e.client_coordinates();
                 pressed.set(Some((at.x, at.y)));
                 dragging.set(false);
                 focus.press();
+                down.set(true);
+                let finger = e.pointer_type() == "touch";
                 if let Some(m) = mounted.peek().clone() {
                     spawn(async move {
                         if let Ok(r) = m.get_client_rect().await {
                             placed.set(Some((r.origin.x, r.size.width)));
+                            if *down.peek() {
+                                lens.press(finger, move || raise(part));
+                            }
                         }
                     });
                 }
@@ -197,6 +241,7 @@ pub fn Slider(
                         return;
                     }
                     dragging.set(true);
+                    raise(part);
                 }
                 follow(at.x);
             },
@@ -204,8 +249,7 @@ pub fn Slider(
             onblur: move |_| focus.dom_blur(),
             div { class: "unit-slider-rail", "aria-hidden": "true",
                 div { class: "unit-slider-line" }
-                div { class: "unit-slider-fill", style: "width: {pct}%" }
-                div { class: "unit-slider-thumb", style: "left: {pct}%" }
+                Along { lens, part, rail: rail() }
             }
             // The stops: half a stop at each end, so stop i's middle is at
             // i/n of the way along, where its value is drawn.
@@ -226,6 +270,7 @@ pub fn Slider(
                 onpointermove: move |e: PointerEvent| {
                     if e.held_buttons().is_empty() {
                         dragging.set(false);
+                        lift();
                     } else {
                         follow(e.client_coordinates().x);
                     }
@@ -234,9 +279,31 @@ pub fn Slider(
                 onpointerdown: move |_| dragging.set(false),
                 onpointerup: move |_| dragging.set(false),
                 onpointercancel: move |_| dragging.set(false),
-                onpointerleave: move |_| dragging.set(false),
+                onpointerleave: move |_| {
+                    dragging.set(false);
+                    lift();
+                },
             }
         }
+    }
+}
+
+/// The fill and the thumb at its end, `part` of the way along; and while the
+/// thumb is a lens, wherever that is on its way there. Apart from the slider,
+/// so that a frame of the lens draws these again and nothing else.
+#[component]
+fn Along(lens: Lens, part: f64, rail: Option<f64>) -> Element {
+    let lit = lens.lit();
+    let shown = match rail {
+        Some(rail) if lit && rail > 0.0 => (lens.at() / rail).clamp(0.0, 1.0),
+        _ => part,
+    };
+    let pct = shown * 100.0;
+    rsx! {
+        div { class: "unit-slider-fill", style: "width: {pct}%" }
+        div { class: if lit { "unit-slider-thumb lit" } else { "unit-slider-thumb" }, style: "left: {pct}%" }
+        LensFace { lens, class: "unit-lens-knob" }
+        LensGlass { lens }
     }
 }
 

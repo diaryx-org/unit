@@ -10,7 +10,11 @@ use dioxus::html::{Key, Modifiers, NamedKey};
 use dioxus::prelude::*;
 
 use crate::icon::{Icon, paths};
-use crate::unit::{Kind, next_id, use_focus};
+use crate::lens::{
+    DragField, Fit, LensFace, LensGlass, SLOP, Sizes, primary, pulled, use_choosing, use_lens,
+};
+use crate::theme::SwitchSize;
+use crate::unit::{Kind, next_id, use_focus, use_unit};
 
 fn is_space(key: &Key) -> bool {
     matches!(key, Key::Character(c) if c == " ")
@@ -58,6 +62,9 @@ pub fn Checkbox(
 }
 
 /// A switch: on or off, at once — a setting, not a choice to submit.
+///
+/// Where the theme's floats are glass its knob lifts into a lens as it is
+/// pressed, and may be dragged across; `onchange` is called as it is let go.
 #[component]
 pub fn Switch(
     on: bool,
@@ -72,28 +79,110 @@ pub fn Switch(
         }
         false
     });
-    let class = if on { " on" } else { "" };
+    let unit = use_unit();
+    let lens = use_lens();
+    // Where a press went down, while it may be a drag; whether it is one;
+    // and whether it was, so that the click ending it changes nothing.
+    let mut from = use_signal(|| None::<(f64, f64)>);
+    let mut dragging = use_signal(|| false);
+    let mut dragged = use_signal(|| false);
+    // Which side the knob has been dragged to.
+    let mut side = use_signal(|| None::<bool>);
+    let middle = move |on: bool| {
+        let s = unit.metrics().switch;
+        let edge = SwitchSize::INSET + s.knob / 2.0;
+        if on { s.width - edge } else { edge }
+    };
+    let raise = move || {
+        let s = unit.metrics().switch;
+        let knob = Sizes::knob(s.knob, s.height - 2.0 * SwitchSize::INSET);
+        lens.raise(middle(on), knob);
+    };
+    let mut end = move |keep: bool| {
+        if from.peek().is_none() {
+            return;
+        }
+        from.set(None);
+        let to = side.peek().filter(|_| keep).unwrap_or(on);
+        if *dragging.peek() {
+            dragging.set(false);
+            side.set(None);
+            lens.send(middle(to), false);
+        }
+        lens.lower();
+        if to != on {
+            onchange.call(to);
+        }
+    };
+    let class = if side().unwrap_or(on) { " on" } else { "" };
     let off = if disabled { " off" } else { "" };
+    let lit = if lens.lit() { " lit" } else { "" };
     rsx! {
         div {
-            class: "unit-switch{class}{off}{focus.class()}",
+            class: "unit-switch{class}{off}{lit}{focus.class()}",
             role: "switch",
             tabindex: if disabled { "-1" } else { "0" },
             "aria-checked": if on { "true" } else { "false" },
             "aria-disabled": disabled.then_some("true"),
-            onpointerdown: move |_| focus.press(),
+            onpointerdown: move |e: PointerEvent| {
+                focus.press();
+                dragged.set(false);
+                if disabled || !lens.on() || !primary(&e) {
+                    return;
+                }
+                let at = e.client_coordinates();
+                from.set(Some((at.x, at.y)));
+                lens.press(e.pointer_type() == "touch", raise);
+            },
+            onpointermove: move |e: PointerEvent| {
+                let Some((x0, y0)) = *from.peek() else {
+                    return;
+                };
+                if e.held_buttons().is_empty() {
+                    return end(true);
+                }
+                let at = e.client_coordinates();
+                let (dx, dy) = (at.x - x0, at.y - y0);
+                if !*dragging.peek() {
+                    if dx.abs() < SLOP || dx.abs() < dy.abs() {
+                        return;
+                    }
+                    dragging.set(true);
+                    dragged.set(true);
+                    raise();
+                }
+                let x = middle(on) + dx;
+                lens.send(pulled(x, middle(false), middle(true)), true);
+                let to = x > (middle(false) + middle(true)) / 2.0;
+                if *side.peek() != Some(to) {
+                    side.set(Some(to));
+                }
+            },
+            onpointerup: move |_| end(true),
+            onpointercancel: move |_| end(false),
+            onpointerleave: move |_| end(false),
             onfocus: move |_| focus.dom_focus(),
             onblur: move |_| focus.dom_blur(),
             onclick: move |e: MouseEvent| {
                 e.stop_propagation();
-                if !disabled {
+                if *dragged.peek() {
+                    dragged.set(false);
+                } else if !disabled {
+                    if lens.on() {
+                        raise();
+                        lens.send(middle(!on), false);
+                        lens.lower();
+                    }
                     onchange.call(!on);
                 }
             },
             span { class: "unit-switch-label", {children} }
             span { class: "unit-switch-track", "aria-hidden": "true",
                 span { class: "unit-switch-knob" }
+                LensFace { lens, class: "unit-lens-knob" }
+                LensGlass { lens }
             }
+            DragField { on: dragging() }
         }
     }
 }
@@ -216,32 +305,56 @@ pub fn Segmented(
         !disabled && group_keys(key, mods, selected, n, Orientation::Horizontal, onchange)
     });
     let group = use_hook(next_id);
+    let unit = use_unit();
+    let choosing = use_choosing(Fit {
+        inset: (0.0, 4.0),
+        radius: unit.metrics().radius_small,
+        by: (24.0, 16.0),
+        anywhere: false,
+    });
+    let lens = choosing.lens;
+    let shown = choosing.shown(selected);
+    let lit = if lens.lit() { " lit" } else { "" };
     rsx! {
         div {
-            class: "unit-segmented{focus.class()}",
+            class: "unit-segmented{lit}{focus.class()}",
             role: "radiogroup",
             id: "unit-{group}",
             tabindex: if disabled { "-1" } else { "0" },
             "aria-label": label,
             "aria-disabled": disabled.then_some("true"),
-            onpointerdown: move |_| focus.press(),
+            onmounted: move |e: MountedEvent| choosing.row.root(e),
+            onpointerdown: move |e: PointerEvent| {
+                focus.press();
+                if !disabled {
+                    choosing.down(&e, n, selected);
+                }
+            },
+            onpointermove: move |e: PointerEvent| choosing.moved(&e, selected, |i| onchange.call(i)),
+            onpointerup: move |_| choosing.up(selected, |i| onchange.call(i)),
+            onpointercancel: move |_| choosing.cancel(selected),
+            onpointerleave: move |_| choosing.cancel(selected),
             onfocus: move |_| focus.dom_focus(),
             onblur: move |_| focus.dom_blur(),
+            LensFace { lens, class: "unit-lens-segment" }
             for (i, o) in options.into_iter().enumerate() {
                 div {
                     key: "{i}",
-                    class: if selected == Some(i) { "unit-segment on" } else { "unit-segment" },
+                    class: if shown == Some(i) { "unit-segment on" } else { "unit-segment" },
                     role: "radio",
                     "aria-checked": if selected == Some(i) { "true" } else { "false" },
+                    onmounted: move |e: MountedEvent| choosing.row.mounted(i, e),
                     onclick: move |e: MouseEvent| {
                         e.stop_propagation();
-                        if !disabled {
+                        if !disabled && choosing.clicked(i, selected) {
                             onchange.call(i);
                         }
                     },
                     span { class: "unit-segment-face", "{o}" }
                 }
             }
+            LensGlass { lens }
+            DragField { on: choosing.dragging() }
         }
     }
 }

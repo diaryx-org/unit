@@ -25,7 +25,7 @@
 //! platform's for the same reason.
 
 use crate::present::Presents;
-use crate::theme::{Accent, Metrics, Motion, Palette, Shape, SwitchSize, Theme};
+use crate::theme::{Accent, Metrics, Motion, Palette, Shape, SwitchSize, Theme, ThumbSize};
 
 /// Everything a page takes from the platform it is on: a theme drawn after
 /// the platform's controls, the accent the user chose, and the platform's
@@ -252,11 +252,13 @@ impl Theme {
             regular: Metrics::REGULAR
                 .rounded(12.0, 16.0, 10.0)
                 .floating(18.0)
-                .switching(SwitchSize::new(40.0, 18.0, 23.0)),
+                .switching(SwitchSize::new(40.0, 18.0, 23.0))
+                .sliding(ThumbSize::new(25.0, 16.0, 12.0)),
             touch: Metrics::TOUCH
                 .rounded(22.0, 26.0, 20.0)
                 .floating(32.0)
-                .switching(SwitchSize::new(63.0, 28.0, 37.0)),
+                .switching(SwitchSize::new(63.0, 28.0, 37.0))
+                .sliding(ThumbSize::new(37.0, 24.0, 18.0)),
             shape: Shape {
                 edge: 0.0,
                 surface_edge: 0.0,

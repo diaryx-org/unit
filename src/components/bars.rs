@@ -13,6 +13,7 @@ use dioxus::prelude::*;
 use crate::Button;
 use crate::components::button::{Variant, is_press};
 use crate::icon::{Icon, Ink, paths};
+use crate::lens::{DragField, Fit, LensFace, LensGlass, use_choosing};
 use crate::unit::{Kind, use_focus, use_unit};
 
 /// A bar along the top: a back button at the left, labelled by where it
@@ -117,28 +118,56 @@ pub fn TabBar(
         }
         true
     });
+    let choosing = use_choosing(Fit {
+        inset: (8.0, 6.0),
+        radius: f64::INFINITY,
+        by: (20.0, 18.0),
+        anywhere: true,
+    });
+    let lens = choosing.lens;
+    let shown = choosing.shown(Some(selected));
     rsx! {
         div { class: "unit-tabbar {class}",
             style: "--unit-safe-bottom: {safe.bottom}px; padding-left: {safe.left}px; padding-right: {safe.right}px",
+          // The bar's pane is beside its tabs and not round them: glass over
+          // glass sees what is in the same layer, and the lens is to see the
+          // page through the bar.
+          div { class: "unit-tabbar-pane", "aria-hidden": "true" }
           div { class: "unit-tabbar-tabs{focus.class()}", role: "tablist", "aria-label": label,
             tabindex: "0",
-            onpointerdown: move |_| focus.press(),
+            onmounted: move |e: MountedEvent| choosing.row.root(e),
+            onpointerdown: move |e: PointerEvent| {
+                focus.press();
+                choosing.down(&e, n, Some(selected));
+            },
+            onpointermove: move |e: PointerEvent| {
+                choosing.moved(&e, Some(selected), |i| onchange.call(i));
+            },
+            onpointerup: move |_| choosing.up(Some(selected), |i| onchange.call(i)),
+            onpointercancel: move |_| choosing.cancel(Some(selected)),
+            onpointerleave: move |_| choosing.cancel(Some(selected)),
             onfocus: move |_| focus.dom_focus(),
             onblur: move |_| focus.dom_blur(),
+            LensFace { lens, class: "unit-lens-tab" }
             for (i, item) in items.into_iter().enumerate() {
                 div { key: "{i}",
-                    class: if i == selected { "unit-tabbar-item on" } else { "unit-tabbar-item" },
+                    class: if shown == Some(i) { "unit-tabbar-item on" } else { "unit-tabbar-item" },
                     role: "tab",
                     "aria-selected": if i == selected { "true" } else { "false" },
                     "aria-label": "{item.label}",
+                    onmounted: move |e: MountedEvent| choosing.row.mounted(i, e),
                     onclick: move |e: MouseEvent| {
                         e.stop_propagation();
-                        onchange.call(i);
+                        if choosing.clicked(i, Some(selected)) {
+                            onchange.call(i);
+                        }
                     },
-                    Icon { d: item.icon, ink: if i == selected { Ink::Accent } else { Ink::Dim }, size: 24.0 }
+                    Icon { d: item.icon, ink: if shown == Some(i) { Ink::Accent } else { Ink::Dim }, size: 24.0 }
                     span { class: "unit-tabbar-label", "{item.label}" }
                 }
             }
+            LensGlass { lens }
+            DragField { on: choosing.dragging() }
           }
             if let Some(t) = trailing {
                 div { class: "unit-tabbar-trailing", {t} }

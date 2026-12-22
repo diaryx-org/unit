@@ -63,6 +63,7 @@ pub mod components;
 pub mod dialog;
 pub mod icon;
 pub mod layer;
+mod lens;
 #[cfg(all(feature = "apple", target_os = "macos"))]
 mod macos;
 pub mod menu;
@@ -107,6 +108,7 @@ pub use selection::{Pick, Selection};
 pub use style::CSS;
 pub use theme::{
     Accent, Appearance, Density, Metrics, Motion, MotionSetting, Palette, Shape, SwitchSize, Theme,
+    ThumbSize,
 };
 pub use unit::{
     Clipboard, Focus, Insets, Keys, Kind, Unit, UnitRoot, next_id, use_focus, use_unit,

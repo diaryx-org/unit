@@ -247,7 +247,7 @@ pub const CSS: &str = r#"
 .unit-check.on .unit-check-box { background: var(--unit-accent); border-color: var(--unit-accent); }
 .unit-check.off, .unit-switch.off, .unit-slider.off { color: var(--unit-dim); }
 .unit-switch-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.unit-switch-track { display: flex; flex: none; padding: 2px;
+.unit-switch-track { display: flex; position: relative; flex: none; padding: 2px;
                      width: var(--unit-switch-width); height: var(--unit-switch-height);
                      background: var(--unit-border); border-radius: var(--unit-pill); }
 .unit-switch.on .unit-switch-track { background: var(--unit-switch-on); }
@@ -255,6 +255,24 @@ pub const CSS: &str = r#"
 .unit-switch.on .unit-switch-knob { transform: translateX(var(--unit-switch-travel)); }
 .unit-switch-knob { width: var(--unit-switch-knob); height: var(--unit-switch-knob-height); border-radius: var(--unit-pill); background: #ffffff;
                     box-shadow: var(--unit-raised-shadow); }
+/* The lens (lens.rs): what stands in for a knob, a thumb or a chosen face
+   while it is pressed or on its way. The face it was is behind the labels
+   and the glass over them, both unseen until then, and the control's own
+   face unseen meanwhile. A browser draws the glass without its bend. */
+.unit-lens, .unit-lens-face { position: absolute; left: 0; top: 50%; width: 1px; height: 1px;
+                              visibility: hidden; pointer-events: none; }
+.unit-lens.lit, .unit-lens-face.lit { visibility: visible; }
+.unit-lens-knob { background: #ffffff; box-shadow: var(--unit-raised-shadow); }
+.unit-lens-segment { background: var(--unit-raised); box-shadow: var(--unit-raised-shadow); }
+.unit-lens-tab { background: var(--unit-control); }
+.unit-switch.lit .unit-switch-knob, .unit-slider-thumb.lit { visibility: hidden; }
+.unit-segmented.lit .unit-segment.on .unit-segment-face,
+.unit-segmented.lit .unit-segment:hover .unit-segment-face { background: transparent; box-shadow: none; }
+/* Until a drag begins the page may still scroll under the finger. */
+.unit-switch, .unit-segmented { touch-action: pan-y; }
+.unit-drag-field { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 1000;
+                   touch-action: none; pointer-events: none; }
+.unit-drag-field.on { pointer-events: auto; }
 .unit-radios { display: flex; flex-direction: column; gap: 4px; }
 .unit-radios.unit-row { flex-direction: row; gap: 14px; }
 .unit-radio { display: flex; align-items: center; gap: 8px; min-height: var(--unit-control-height); }
@@ -269,12 +287,12 @@ pub const CSS: &str = r#"
 .unit-root[data-density="touch"] .unit-radio-ring { width: 24px; height: 24px; border-radius: 12px; }
 .unit-root[data-density="touch"] .unit-check-box { border-radius: var(--unit-radius-small); font-size: 16px; }
 .unit-root[data-density="touch"] .unit-radio-dot { width: 10px; height: 10px; border-radius: 5px; }
-.unit-segmented { display: inline-flex; align-self: flex-start; max-width: 100%;
+.unit-segmented { display: inline-flex; position: relative; align-self: flex-start; max-width: 100%;
                   height: var(--unit-control-height); padding: 0 2px; gap: 2px;
                   background: var(--unit-track); border-radius: var(--unit-radius); }
 /* A segment is the groove's whole height, which a press lands in; its face is
    drawn 2px in from the groove's edge. */
-.unit-segment { display: flex; min-width: 0; padding: 2px 0; }
+.unit-segment { display: flex; position: relative; min-width: 0; padding: 2px 0; }
 .unit-segment-face { display: block; flex: 1; min-width: 0; padding: 0 10px; border-radius: var(--unit-radius-small);
                      line-height: calc(var(--unit-control-height) - 4px); text-align: center;
                      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -314,18 +332,17 @@ pub const CSS: &str = r#"
 .unit-scrollbar:hover .unit-scrollbar-thumb { opacity: 0.85 !important; }
 .unit-slider { position: relative; height: var(--unit-control-height); min-width: 120px; width: 100%;
                touch-action: pan-y; }
-.unit-slider-rail { position: absolute; left: 8px; right: 8px; top: 0; bottom: 0; }
+.unit-slider-rail { position: absolute; left: var(--unit-thumb-inset); right: var(--unit-thumb-inset); top: 0; bottom: 0; }
 .unit-slider-line { position: absolute; left: 0; right: 0; top: 50%;
                     height: 4px; margin-top: -2px; border-radius: 2px;
                     background: var(--unit-track); }
 .unit-slider-fill { position: absolute; left: 0; top: 50%; height: 4px; margin-top: -2px;
                     border-radius: 2px; background: var(--unit-accent); }
-.unit-slider-thumb { position: absolute; top: 50%; width: 16px; height: 16px;
-                     margin: -8px 0 0 -8px; border-radius: 8px; background: #ffffff;
+.unit-slider-thumb { position: absolute; top: 50%; width: var(--unit-thumb-width); height: var(--unit-thumb-height);
+                     margin: calc(var(--unit-thumb-height) / -2) 0 0 calc(var(--unit-thumb-width) / -2);
+                     border-radius: var(--unit-pill); background: #ffffff;
                      border: 1px solid var(--unit-separator); box-shadow: var(--unit-raised-shadow); }
-.unit-root[data-density="touch"] .unit-slider-thumb { width: 28px; height: 28px;
-                                                      margin: -14px 0 0 -14px; border-radius: 14px; }
-.unit-slider-stops { position: absolute; left: 8px; right: 8px; top: 0; bottom: 0; display: flex; }
+.unit-slider-stops { position: absolute; left: var(--unit-thumb-inset); right: var(--unit-thumb-inset); top: 0; bottom: 0; display: flex; }
 .unit-slider-stop { flex-basis: 0; height: 100%; }
 
 /* Text */
@@ -416,7 +433,7 @@ pub const CSS: &str = r#"
 .unit-section-body > *:not(.unit-row):not(.unit-row-pair):not(.unit-segmented) { padding: 6px 14px; }
 /* A segmented control is a control's height, its groove its own padding:
    set in as a row's content is, across the group, its segments shared out. */
-.unit-section-body > .unit-segmented { position: relative; align-self: stretch; margin: 6px 14px;
+.unit-section-body > .unit-segmented { align-self: stretch; margin: 6px 14px;
                                        border-top: none; }
 .unit-section-body > .unit-segmented::before { content: ""; position: absolute; left: -14px; right: -14px;
                                                top: -7px; height: 1px; background: var(--unit-separator); }
@@ -480,15 +497,18 @@ pub const CSS: &str = r#"
                    overflow: hidden; }
 .unit-back-label > span { display: inline-block; white-space: nowrap; vertical-align: top; }
 .unit-back-label > span:first-child { width: 1px; }
-.unit-tabbar { display: flex; background: var(--unit-bar); border-top: var(--unit-bar-edge) solid var(--unit-separator);
+.unit-tabbar { display: flex; position: relative; padding-top: var(--unit-bar-edge);
                padding-bottom: calc(var(--unit-safe-bottom) * var(--unit-bar-fills));
                margin: var(--unit-bar-inset);
-               margin-bottom: calc(var(--unit-bar-inset) + var(--unit-safe-bottom) * (1 - var(--unit-bar-fills))); border-radius: var(--unit-bar-radius); box-shadow: var(--unit-bar-shadow);
-               -webkit-backdrop-filter: var(--unit-bar-filter); backdrop-filter: var(--unit-bar-filter);
-               --blitz-glass: var(--unit-float-lens); }
-.unit-tabbar-tabs { display: flex; flex: 1; min-width: 0; }
-.unit-tabbar-trailing { display: flex; align-items: center; flex: none; padding: 0 12px; }
-.unit-tabbar-item { display: flex; flex-direction: column; align-items: center; justify-content: center;
+               margin-bottom: calc(var(--unit-bar-inset) + var(--unit-safe-bottom) * (1 - var(--unit-bar-fills))); }
+.unit-tabbar-pane { position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+                    background: var(--unit-bar); border-top: var(--unit-bar-edge) solid var(--unit-separator);
+                    border-radius: var(--unit-bar-radius); box-shadow: var(--unit-bar-shadow);
+                    -webkit-backdrop-filter: var(--unit-bar-filter); backdrop-filter: var(--unit-bar-filter);
+                    --blitz-glass: var(--unit-float-lens); }
+.unit-tabbar-tabs { display: flex; position: relative; flex: 1; min-width: 0; touch-action: none; }
+.unit-tabbar-trailing { display: flex; position: relative; align-items: center; flex: none; padding: 0 12px; }
+.unit-tabbar-item { display: flex; position: relative; flex-direction: column; align-items: center; justify-content: center;
                     flex: 1 1 0; gap: 2px; min-height: 49px; color: var(--unit-dim); }
 .unit-tabbar-item.on { color: var(--unit-accent); }
 .unit-tabbar-label { font-size: 10px; }

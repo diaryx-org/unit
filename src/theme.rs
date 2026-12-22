@@ -399,6 +399,27 @@ pub struct Metrics {
     pub radius_small: f64,
     /// A switch.
     pub switch: SwitchSize,
+    /// A slider's thumb.
+    pub thumb: ThumbSize,
+}
+
+/// A slider's thumb, in CSS pixels, round at its ends; and how far in from
+/// the slider's own ends its middle stops.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ThumbSize {
+    pub width: f64,
+    pub height: f64,
+    pub inset: f64,
+}
+
+impl ThumbSize {
+    pub const fn new(width: f64, height: f64, inset: f64) -> ThumbSize {
+        ThumbSize {
+            width,
+            height,
+            inset,
+        }
+    }
 }
 
 /// A switch's size, in CSS pixels: its groove, and how wide its knob is. The
@@ -436,6 +457,7 @@ impl Metrics {
         radius_float: 10.0,
         radius_small: 4.0,
         switch: SwitchSize::new(32.0, 18.0, 14.0),
+        thumb: ThumbSize::new(16.0, 16.0, 8.0),
     };
 
     /// For a finger: 44-point targets, as Apple's guidelines ask.
@@ -448,6 +470,7 @@ impl Metrics {
         radius_float: 14.0,
         radius_small: 8.0,
         switch: SwitchSize::new(51.0, 31.0, 27.0),
+        thumb: ThumbSize::new(28.0, 28.0, 8.0),
     };
 
     /// For a terminal's cells ([`Density::Cell`]): a control a row high,
@@ -462,6 +485,7 @@ impl Metrics {
         radius_float: 0.0,
         radius_small: 0.0,
         switch: SwitchSize::new(32.0, 18.0, 14.0),
+        thumb: ThumbSize::new(16.0, 16.0, 8.0),
     };
 
     /// These sizes with other corners: what a theme of another shape
@@ -486,7 +510,13 @@ impl Metrics {
         self
     }
 
-    fn entries(&self) -> [(&'static str, f64); 12] {
+    /// These sizes with a slider's thumb of another size.
+    pub const fn sliding(mut self, thumb: ThumbSize) -> Metrics {
+        self.thumb = thumb;
+        self
+    }
+
+    fn entries(&self) -> [(&'static str, f64); 15] {
         [
             ("control-height", self.control),
             ("font-size", self.font_size),
@@ -508,6 +538,9 @@ impl Metrics {
                 "switch-travel",
                 self.switch.width - 2.0 * SwitchSize::INSET - self.switch.knob,
             ),
+            ("thumb-width", self.thumb.width),
+            ("thumb-height", self.thumb.height),
+            ("thumb-inset", self.thumb.inset),
         ]
     }
 }
