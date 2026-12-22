@@ -31,8 +31,10 @@ cp "$root/gallery/web/index.html" "$out/"
 
 # The same page laid out and drawn by Blitz into a canvas (`native`, for
 # wasm32), under blitz/: what a window shows, glass and all. The two builds
-# write the one file, so each is bound before the next is built.
-cargo build --manifest-path "$root/Cargo.toml" -p unit-gallery --release \
+# write the one file, so each is bound before the next is built. With wasm's
+# SIMD, which Vello has code for and a browser has had since 2023 at the
+# latest: a path's strips are drawn in a quarter of the time.
+RUSTFLAGS="${RUSTFLAGS:-} -C target-feature=+simd128" cargo build --manifest-path "$root/Cargo.toml" -p unit-gallery --release \
   --target wasm32-unknown-unknown
 wasm-bindgen --target web --no-typescript --out-dir "$out/blitz" "$wasm"
 cp "$root/gallery/blitz/index.html" "$out/blitz/"

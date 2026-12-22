@@ -249,7 +249,7 @@ fn Sized(size: Option<(f64, f64)>) -> Element {
 /// canvas measures them (`window.__unitWindow`: width, height, then the
 /// insets from the top round to the left), given to unit as they change. A
 /// phone's browser draws its own bars over a page that asks to reach the
-/// screen's edges, and says how far in they come.
+/// screen's edges, and says how far in they come. And the canvas's frames.
 #[cfg(all(feature = "native", target_arch = "wasm32"))]
 #[component]
 fn CanvasWindow() -> Element {
@@ -286,6 +286,11 @@ fn CanvasWindow() -> Element {
             }
             true
         });
+        // After the loop above has begun, which keeps the browser's own
+        // frames: it never ends, and on the window's it would draw the page
+        // again in every one.
+        let shell = consume_context::<std::sync::Arc<dyn blitz_traits::shell::ShellProvider>>();
+        unit.set_frames(move || Box::pin(blitz_traits::shell::next_frame(&*shell)));
     });
     rsx! {}
 }

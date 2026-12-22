@@ -33,6 +33,8 @@ dioxus = { version = "0.8.0-alpha.4", default-features = false, features = [
 dioxus-native = { version = "0.8.0-alpha.4", optional = true, default-features = false, features = [
     "svg", "vello-gpu", "accessibility",
 ] }
+# The window's frames, which unit's motion steps with (`next_frame`).
+blitz-traits = { version = "=0.3.0-beta.6", optional = true }
 dioxus-web = { version = "=0.8.0-alpha.4", optional = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
@@ -56,8 +58,6 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # The system's own menus, where the gallery is asked for them.
 unit-native = { path = "../native", optional = true }
-# The window's frames, which unit's motion steps with (`next_frame`).
-blitz-traits = { version = "=0.3.0-beta.6", optional = true }
 dioxus-native = { version = "0.8.0-alpha.4", optional = true, default-features = false, features = [
     "net", "system-fonts", "file-dialog",
 ] }
