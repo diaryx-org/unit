@@ -106,13 +106,17 @@ CSS transition sent elsewhere part-way loses its speed. `UNIT_SHOT_HOLD`,
 
 What UiUi's has and this does not:
 
-- A frame clock. On Blitz the springs step on the host's sleep of 16 ms and
-  not with the display, so at best about 60 times a second. It wants a frame
-  callback of Blitz's.
 - The rest of the material: a second refraction outside the rim, the colour
   round it bleeding in, two lights and a ring's shadow. Blitz's glass is one
   bend and one light.
 - The lens's own copy of the labels, in the accent's colour and larger.
 - A tab bar's resting pill: unit's tab at rest is its colour alone.
+
+**And a frame clock, 2026-12-21.** A host that knows its window's frames gives
+them to unit (`Unit::set_frames`), and what unit steps itself steps in each:
+Blitz's `next_frame` (diaryx-org's fork) runs the step before the frame is
+laid out, so it is drawn in that frame. In the gallery's window at 120 Hz the
+lens stepped every 8 ms (2026-12-21), where the sleep gave 16 at best. An app
+that gives no frames keeps the sleep.
 
 None of it has been tried under a finger on a phone.

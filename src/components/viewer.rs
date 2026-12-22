@@ -191,8 +191,9 @@ impl Touches {
 }
 
 /// Run `step` a frame at a time until it says nothing moves: on the host's
-/// sleep where it gave one, on a browser's frames in a browser, and with
-/// neither, to where it rests at once. `step` is given the milliseconds
+/// frames where it gives them ([`Unit::set_frames`]), else on its sleep
+/// ([`Unit::set_timer`]), on a browser's frames in a browser, and with none
+/// of them, to where it rests at once. `step` is given the milliseconds
 /// since the frame before. `running` is the caller's, and is true while the
 /// frames run: asked again meanwhile, nothing more is started.
 pub fn frames(unit: Unit, mut running: Signal<bool>, step: impl Fn(f64) -> bool + 'static) {
@@ -200,21 +201,35 @@ pub fn frames(unit: Unit, mut running: Signal<bool>, step: impl Fn(f64) -> bool 
         return;
     }
     let sleep = unit.timer.peek().clone();
-    if sleep.is_none() && !cfg!(target_arch = "wasm32") {
+    let host = unit.frames.peek().clone();
+    let to_rest = move |step: &dyn Fn(f64) -> bool| {
         for _ in 0..2000 {
             if !step(16.0) {
                 break;
             }
         }
+    };
+    if host.is_none() && sleep.is_none() && !cfg!(target_arch = "wasm32") {
+        to_rest(&step);
         return;
     }
     running.set(true);
     spawn(async move {
         let mut last = now_ms();
         loop {
-            match &sleep {
-                Some(sleep) => sleep(Duration::from_millis(16)).await,
-                None => next_frame().await,
+            let framed = match &host {
+                Some(next) => next().await,
+                None => false,
+            };
+            if !framed {
+                match &sleep {
+                    Some(sleep) => sleep(Duration::from_millis(16)).await,
+                    None if cfg!(target_arch = "wasm32") => next_frame().await,
+                    None => {
+                        to_rest(&step);
+                        break;
+                    }
+                }
             }
             let now = now_ms();
             let dt = match (last, now) {

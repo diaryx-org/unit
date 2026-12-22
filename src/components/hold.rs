@@ -33,6 +33,10 @@ pub const SLOP: f64 = 10.0;
 /// The host's sleep: a future that is ready once `Duration` has passed.
 pub type Sleep = Rc<dyn Fn(Duration) -> Pin<Box<dyn Future<Output = ()>>>>;
 
+/// The host's next frame: a future that is ready as the window's next frame
+/// begins, and says true; or false, at once, where none is coming.
+pub type NextFrame = Rc<dyn Fn() -> Pin<Box<dyn Future<Output = bool>>>>;
+
 type OnHold = Rc<dyn Fn((f64, f64))>;
 
 impl Unit {
@@ -43,6 +47,17 @@ impl Unit {
         sleep: impl Fn(Duration) -> Pin<Box<dyn Future<Output = ()>>> + 'static,
     ) {
         self.timer.clone().set(Some(Rc::new(sleep)));
+    }
+
+    /// How the page moves with the display: what unit steps itself (a lens,
+    /// a photo's fling, a sheet's spring) takes a step in each of the
+    /// window's frames, as often as the screen draws. `next` is a future
+    /// ready as the next frame begins, true; or false, at once, where the
+    /// window has none to tell of, and unit then waits on the host's sleep
+    /// ([`Unit::set_timer`]), as it does where this is not called. A browser
+    /// has its own frames, and needs neither.
+    pub fn set_frames(&self, next: impl Fn() -> Pin<Box<dyn Future<Output = bool>>> + 'static) {
+        self.frames.clone().set(Some(Rc::new(next)));
     }
 }
 

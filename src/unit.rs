@@ -112,6 +112,7 @@ pub struct Unit {
     pub(crate) edges: Signal<(Insets, f64)>,
     /// The host's sleep, which times a long press (`hold.rs`).
     pub(crate) timer: CopyValue<Option<crate::components::hold::Sleep>>,
+    pub(crate) frames: CopyValue<Option<crate::components::hold::NextFrame>>,
     /// Whether the page moves, as its root says.
     pub(crate) motion: CopyValue<MotionSetting>,
     /// Where the finger now on a menu came down, in the window: `None` for
@@ -174,6 +175,7 @@ pub fn use_unit_provider(keys: Keys, activates: bool) -> Unit {
         appearance: Signal::new(Appearance::System),
         edges: Signal::new((Insets::default(), 0.0)),
         timer: CopyValue::new(None),
+        frames: CopyValue::new(None),
         motion: CopyValue::new(MotionSetting::System),
         finger: CopyValue::new(None),
         menu_limits: CopyValue::new((None, None)),

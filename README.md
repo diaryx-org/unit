@@ -126,6 +126,7 @@ drawing with Blitz (dioxus-native, an app of its own) tells unit itself, on
 |---|---|---|
 | `Unit::set_viewport(w, h)` | at start, and whenever the window is resized or its scale changes: winit's `SurfaceResized` and `ScaleFactorChanged`, in logical pixels | menus are not kept inside the window; `PhotoViewer` fits its photo and does not zoom or slide; `Sheet` cannot tell a phone from a desktop, and goes by density |
 | `Unit::set_timer(sleep)` | at start: the host runtime's sleep | a long press fires only when the finger lifts; `PhotoViewer`'s flings, springs and slides jump to where they end |
+| `Unit::set_frames(next)` | at start, where the host knows its window's frames: with Blitz from diaryx-org's `leaf`, `blitz_traits::shell::next_frame` on the `Arc<dyn ShellProvider>` in the page's context | what unit moves itself (the lens, `PhotoViewer`, a drawer's spring) steps on the sleep, every 16 ms at best and not with the display |
 | `Unit::set_insets(safe)` | on a phone, at start and whenever the safe area changes | sheets, bars, dialogs, toasts and the photo viewer run under the status bar and the home indicator |
 | `Unit::set_keyboard(h)` | on a phone, as the soft keyboard rises and falls | a sheet and a toast are covered by the keyboard |
 | `Unit::set_presenter(unit_native::presenter(&window))` | at start, on a Mac and an iPhone, for a page that asks for `Presents::System` | the page's context menus are unit's |

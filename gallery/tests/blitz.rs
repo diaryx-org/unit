@@ -3,8 +3,11 @@
 //! control that a finger cannot press, or a tree that assistive tech cannot
 //! read breaks here, in a test.
 
+use std::cell::RefCell;
+use std::pin::Pin;
+use std::rc::Rc;
 use std::sync::Arc;
-use std::task::{Context, Waker};
+use std::task::{Context, Poll, Waker};
 
 use accesskit::{Node, NodeId as AxId, Role, Toggled};
 use atomic_refcell::AtomicRefCell;
@@ -4560,6 +4563,98 @@ fn wait(doc: &mut DioxusDocument, seconds: f64) {
         std::thread::sleep(std::time::Duration::from_millis(8));
         settle(doc);
     }
+}
+
+/// What waits for the next frame of a window that draws none until told to.
+#[derive(Clone, Default)]
+struct Frames(Rc<RefCell<Vec<FrameWait>>>);
+
+/// Whether the frame has begun, and what to wake when it does.
+type FrameWait = Rc<RefCell<(bool, Option<Waker>)>>;
+
+impl Frames {
+    fn next(&self) -> Pin<Box<dyn Future<Output = bool>>> {
+        let wait = FrameWait::default();
+        self.0.borrow_mut().push(wait.clone());
+        Box::pin(std::future::poll_fn(move |cx| {
+            let mut wait = wait.borrow_mut();
+            wait.1 = Some(cx.waker().clone());
+            if wait.0 {
+                Poll::Ready(true)
+            } else {
+                Poll::Pending
+            }
+        }))
+    }
+
+    fn draw(&self, doc: &mut DioxusDocument) {
+        for wait in self.0.take() {
+            let waker = {
+                let mut wait = wait.borrow_mut();
+                wait.0 = true;
+                wait.1.take()
+            };
+            if let Some(waker) = waker {
+                waker.wake();
+            }
+        }
+        settle(doc);
+    }
+}
+
+/// Something of the page's own that moves three steps, on frames the host
+/// gives: where `Frames` is `None`, on a host that has none to give.
+#[allow(non_snake_case)]
+fn Stepping() -> Element {
+    rsx! {
+        unit::UnitRoot { Steps {} }
+    }
+}
+
+#[allow(non_snake_case)]
+fn Steps() -> Element {
+    let unit = unit::use_unit();
+    let running = use_signal(|| false);
+    let steps = use_signal(|| 0);
+    use_hook(move || {
+        let frames = consume_context::<Option<Frames>>();
+        unit.set_frames(move || match &frames {
+            Some(frames) => frames.next(),
+            None => Box::pin(async { false }),
+        });
+        unit::scroll::frames(unit, running, move |_| {
+            let mut steps = steps;
+            steps += 1;
+            *steps.peek() < 3
+        });
+    });
+    rsx! { div { id: "steps", aria_label: "{steps}" } }
+}
+
+/// What unit moves itself steps once in each of the host's frames, and asks
+/// for no more once it is still. A host that has none to give, and no sleep
+/// either, has it where it rests at once.
+#[test]
+fn motion_steps_with_the_hosts_frames() {
+    let page = |frames: Option<Frames>| {
+        let vdom = VirtualDom::new(Stepping).with_root_context(frames);
+        let mut doc = DioxusDocument::new(vdom, DocumentConfig::default());
+        doc.initial_build();
+        settle(&mut doc);
+        doc
+    };
+    let steps = |doc: &DioxusDocument| attr(doc, first(doc, "#steps"), "aria-label").unwrap();
+
+    let frames = Frames::default();
+    let mut doc = page(Some(frames.clone()));
+    assert_eq!(steps(&doc), "0");
+    for step in ["1", "2", "3"] {
+        frames.draw(&mut doc);
+        assert_eq!(steps(&doc), step);
+    }
+    assert!(frames.0.borrow().is_empty());
+
+    assert_eq!(steps(&page(None)), "3");
 }
 
 /// The page in the Glass theme, moving: where controls have a lens.
