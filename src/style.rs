@@ -264,7 +264,6 @@ pub const CSS: &str = r#"
 .unit-lens.lit, .unit-lens-face.lit { visibility: visible; }
 .unit-lens-knob { background: #ffffff; box-shadow: var(--unit-raised-shadow); }
 .unit-lens-segment { background: var(--unit-raised); box-shadow: var(--unit-raised-shadow); }
-.unit-lens-tab { background: var(--unit-control); }
 .unit-switch.lit .unit-switch-knob, .unit-slider-thumb.lit { visibility: hidden; }
 .unit-segmented.lit .unit-segment.on .unit-segment-face,
 .unit-segmented.lit .unit-segment:hover .unit-segment-face { background: transparent; box-shadow: none; }

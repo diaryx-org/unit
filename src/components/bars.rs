@@ -13,7 +13,7 @@ use dioxus::prelude::*;
 use crate::Button;
 use crate::components::button::{Variant, is_press};
 use crate::icon::{Icon, Ink, paths};
-use crate::lens::{DragField, Fit, LensFace, LensGlass, use_choosing};
+use crate::lens::{DragField, Fit, LensGlass, use_choosing};
 use crate::unit::{Kind, use_focus, use_unit};
 
 /// A bar along the top: a back button at the left, labelled by where it
@@ -148,7 +148,8 @@ pub fn TabBar(
             onpointerleave: move |_| choosing.cancel(Some(selected)),
             onfocus: move |_| focus.dom_focus(),
             onblur: move |_| focus.dom_blur(),
-            LensFace { lens, class: "unit-lens-tab" }
+            // No face for the lens to settle into: a tab at rest has none, and
+            // one that came in as the lens went would vanish with it.
             for (i, item) in items.into_iter().enumerate() {
                 div { key: "{i}",
                     class: if shown == Some(i) { "unit-tabbar-item on" } else { "unit-tabbar-item" },

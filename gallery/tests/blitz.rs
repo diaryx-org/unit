@@ -4749,6 +4749,26 @@ fn a_sliders_and_a_tab_bars_lens_follow_the_finger() {
     assert_eq!(lenses(&doc).len(), 1);
     let_go(&mut doc, finger, to.0, to.1);
     assert!(has_class(&doc, share, "on"));
+    // A tab at rest has no face: the lens clears away as it comes down, and
+    // leaves nothing to vanish when it has.
+    let faces = |doc: &DioxusDocument| {
+        let inner = doc.inner.borrow();
+        let lit = inner.query_selector_all(".unit-tabbar .unit-lens-face.lit");
+        lit.unwrap().len()
+    };
+    let mut last = 1.0;
+    for _ in 0..200 {
+        let Some(&lens) = lenses(&doc).first() else {
+            break;
+        };
+        assert_eq!(faces(&doc), 0);
+        let style = attr(&doc, lens, "style").unwrap();
+        let opacity = style.split("opacity: ").nth(1).unwrap();
+        last = opacity.split(';').next().unwrap().parse::<f64>().unwrap();
+        wait(&mut doc, 0.008);
+    }
+    assert!(lenses(&doc).is_empty());
+    assert!(last < 0.1, "all but clear as it goes: {last}");
 }
 
 /// A theme with no glass has no lens, nor a page that keeps still.
