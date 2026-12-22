@@ -290,7 +290,7 @@ fn CanvasWindow() -> Element {
     rsx! {}
 }
 
-/// The window's size, now and as it is resized, given to unit.
+/// The window's size, now and as it is resized, and its frames, given to unit.
 #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
 #[component]
 fn WindowSize() -> Element {
@@ -304,6 +304,8 @@ fn WindowSize() -> Element {
         let (w, h) = logical(window.as_ref());
         unit.set_viewport(w, h);
         unit.set_presenter(unit_native::presenter(&*window));
+        let shell = consume_context::<std::sync::Arc<dyn blitz_traits::shell::ShellProvider>>();
+        unit.set_frames(move || Box::pin(blitz_traits::shell::next_frame(&*shell)));
     });
     let resized = window.clone();
     dioxus_native::use_window_event(move |event, _| {

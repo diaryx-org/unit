@@ -132,8 +132,8 @@ drawing with Blitz (dioxus-native, an app of its own) tells unit itself, on
 | `Unit::set_presenter(unit_native::presenter(&window))` | at start, on a Mac and an iPhone, for a page that asks for `Presents::System` | the page's context menus are unit's |
 | `appearance: Light` or `Dark` on `UnitRoot` | where the host knows the system's appearance | the styles follow the colour scheme Blitz is given, but what is coloured from Rust (`Unit::ink`) reads `System` as light |
 
-The gallery's `WindowSize` (`gallery/src/lib.rs`) does the first and
-gives the presenter for dioxus-native's window.
+The gallery's `WindowSize` (`gallery/src/lib.rs`) does the first, and gives
+the frames and the presenter, for dioxus-native's window.
 
 ## Why it is built the way it is
 
