@@ -426,7 +426,11 @@ impl Lens {
 
     /// Lift it off the face at `x`; or, where it is still up or on its way
     /// down, from where it is.
+    ///
+    /// A press still waiting to lift it is done with: a drag got there first,
+    /// and its lift would send the lens back.
     pub fn raise(mut self, x: f64, sizes: Sizes) {
+        *self.press.write() += 1;
         if *self.lit.peek() {
             self.model.write().sizes = sizes;
         } else {
