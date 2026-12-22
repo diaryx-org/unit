@@ -15,7 +15,7 @@ publish = false
 
 [features]
 default = ["native"]
-native = ["dep:dioxus-native", "dep:console_error_panic_hook"]
+native = ["dep:dioxus-native", "dep:console_error_panic_hook", "dep:unit-native"]
 web = ["dep:dioxus-web"]
 
 [dependencies]
@@ -54,6 +54,8 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 # for a file input (unit's FileButton). A browser's canvas (gallery/blitz) has
 # none of the three: its one font is compiled in.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# The system's own menus, where the gallery is asked for them.
+unit-native = { path = "../native", optional = true }
 dioxus-native = { version = "0.8.0-alpha.4", optional = true, default-features = false, features = [
     "net", "system-fonts", "file-dialog",
 ] }

@@ -131,6 +131,10 @@ impl LayerState {
         self.menu.is_some() || self.dialog.is_some() || self.actions.is_some()
     }
 
+    pub fn menu_open(&self) -> bool {
+        self.menu.is_some()
+    }
+
     /// The control whose menu is open.
     pub fn menu_owner(&self) -> Option<u64> {
         self.menu.as_ref().and(self.owner)
@@ -918,7 +922,8 @@ fn entry_view(
             };
             let ink = match () {
                 _ if !item.enabled => Ink::Dim,
-                _ if hot => Ink::AccentText,
+                // The row's own colour, which is the theme's for a lit one.
+                _ if hot => Ink::Text,
                 _ if item.destructive => Ink::Danger,
                 _ => Ink::Text,
             };
@@ -1020,7 +1025,8 @@ fn palette_view(
         );
         let ink = match () {
             _ if !item.enabled => Ink::Dim,
-            _ if hot => Ink::AccentText,
+            // The row's own colour, which is the theme's for a lit one.
+            _ if hot => Ink::Text,
             _ if item.destructive => Ink::Danger,
             _ if item.checked => Ink::Accent,
             _ => Ink::Text,

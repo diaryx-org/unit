@@ -17,6 +17,7 @@ use crate::components::hold::use_hold;
 use crate::components::layout::Pane;
 use crate::icon::{Icon, paths};
 use crate::menu::{Entry, Item, Rect};
+use crate::present::Presents;
 use crate::unit::{Kind, Unit, use_focus, use_unit};
 
 /// Where the element an event is on starts, in the page: the pointer less
@@ -410,11 +411,18 @@ pub fn Select(
 /// a two-finger click, or a finger held on it ([`crate::LongPress`]'s
 /// hold), at the pointer. `onopen` is called first, with where, so the page
 /// can choose what the menu holds.
+///
+/// Where the page asks for the system's menus
+/// ([`Presents::System`](crate::Presents)) it is the system's own, if the
+/// host can show one.
 #[component]
 pub fn ContextMenu(
     entries: Vec<Entry>,
     onpick: EventHandler<usize>,
     onopen: Option<EventHandler<(f64, f64)>>,
+    /// Who draws it, over what the page says: unit, for a menu whose colours
+    /// or palette the system's has no place for.
+    presents: Option<Presents>,
     #[props(default)] class: String,
     children: Element,
 ) -> Element {
@@ -424,7 +432,7 @@ pub fn ContextMenu(
         if let Some(o) = onopen {
             o.call((x, y));
         }
-        unit.open_menu(entries, (x, y), 0.0, move |i| onpick.call(i));
+        unit.open_context_menu(entries, (x, y), presents, move |i| onpick.call(i));
     };
     let hold = use_hold(move |at| open(at, menu.clone()));
     rsx! {

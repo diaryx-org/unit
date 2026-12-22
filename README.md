@@ -20,7 +20,9 @@ cargo run -p unit-gallery --example shot -- out.png .gallery-scene   # the galle
 corgi test --workspace                   # the tests, where corgi is installed: its store is shared with diaryx
 ```
 
-The library is at the root, the gallery in `gallery/`. It began in
+The library is at the root, the gallery in `gallery/`, and the system's menus
+in `native/`. `UNIT_THEME=platform UNIT_PRESENTS=system` starts the gallery's
+window as the machine's own. It began in
 diaryx-org/leaf, as `crates/unit`, and grew out of leaf's `leaf-dioxus-ui`.
 A consumer takes it by git:
 
@@ -44,7 +46,7 @@ unit = { git = "https://github.com/diaryx-org/unit", branch = "main" }
 | Overlays | `Unit::open_dialog` (alerts, confirmations, a prompt), `Unit::open_actions` (an action sheet), `Modal` and its `Sheet` placement (a sheet along the bottom on a phone held upright, with Cancel and Done and dragged down to close, and a card in the middle of a wider window; `BottomSheet` for a sheet everywhere), `Unit::toast` (until dismissed, or for as long as it `lasts`) |
 | Gestures | `LongPress` and `use_hold`: a finger held still, timed by the host's sleep (`Unit::set_timer`) |
 | Layout | `Stack`, `Spacer`, `Card`, `Glass` (a pane the page shows through, frosted, its rim bending what is under it where Blitz draws that; one that `lights` is lit while it is pressed) and `GlassGroup` (panes that flow into one another as they near, there too), `Divider`, `Field` (a form's row), `Heading`, `Text`, `Badge`, `Progress`, `Callout` |
-| Theme | `Theme`: a light and a dark `Palette`, a pointer's and a finger's `Metrics` (corners among them), a `Shape` (edges, pills, shadows, how a menu's rows sit, what glass does to the page under it), and a text and a heading font, written as CSS custom properties; `Appearance`, `Density` (the device's own unless given: a finger's sizes where a finger points) and `Accent` on the root. Four ship: `Theme::default()` (Unit), `Theme::soft()` (Diaryx's: warm, round, faces by fill, on a spring), `Theme::sharp()` (square and ruled) and `Theme::glass()` (unit's own with what floats made of glass: menus, dialogs, sheets and toasts frosted panes the page shows through, the bars panes that float over it, and what appears pouring out on a spring measured from a phone's own menus; `with_glass()` gives any theme the same floats and bars); the gallery switches between them, and `?theme=soft` opens it in one. A theme's `Motion` times its changes: a switch's knob sliding, a hover easing, a menu, dialog, sheet or toast growing in and fading out; `MotionSetting` on the root keeps a page still where the system or the host asks, and a terminal's cells never move |
+| Theme | `Theme`: a light and a dark `Palette`, a pointer's and a finger's `Metrics` (corners among them), a `Shape` (edges, pills, shadows, how a menu's rows sit, what glass does to the page under it), and a text and a heading font, written as CSS custom properties; `Appearance`, `Density` (the device's own unless given: a finger's sizes where a finger points) and `Accent` on the root. Four are unit's own: `Theme::default()` (Unit), `Theme::soft()` (Diaryx's: warm, round, faces by fill, on a spring), `Theme::sharp()` (square and ruled) and `Theme::glass()` (unit's own with what floats made of glass: menus, dialogs, sheets and toasts frosted panes the page shows through, the bars panes that float over it, and what appears pouring out on a spring measured from a phone's own menus; `with_glass()` gives any theme the same floats and bars); the gallery switches between them, and `?theme=soft` opens it in one. Three more are drawn after a platform's own controls, on any platform: `Theme::macos()`, `Theme::ios()` (after [UiUi](https://github.com/ktiays/UiUi)'s record of iOS 26) and `Theme::adwaita()` (libadwaita's). A theme's `Motion` times its changes: a switch's knob sliding, a hover easing, a menu, dialog, sheet or toast growing in and fading out; `MotionSetting` on the root keeps a page still where the system or the host asks, and a terminal's cells never move |
 
 Its component list and its theme of tokens take after
 [Libero](https://github.com/tdymel/libero)'s; how it is built does not.
@@ -80,6 +82,31 @@ editor, as a Mac's toolbar buttons do. unit's styles set `box-sizing` on its
 own elements only, so the host's under `UnitRoot` keep the box model they
 chose.
 
+### Looking like the platform
+
+`Look::platform()` is a theme, an accent and a choice of menus for the
+machine the page was built for: macOS's, iOS's, or on Linux GNOME's, and
+unit's own anywhere else. They are three props of `UnitRoot`, to take
+together or one at a time:
+
+```rust
+let look = use_hook(Look::platform);
+rsx! { UnitRoot { theme: look.theme, accent: look.accent, presents: look.presents, /* … */ } }
+```
+
+The theme is a resemblance, drawn by unit. `presents: Presents::System` asks
+for the real thing where there is one: a `ContextMenu`, and the menu of a
+collection's tiles or rows, is then shown by the system. That needs a host that has given unit
+something to show it with (`Unit::set_presenter`); `native/` (`unit-native`)
+is that for a Mac's `NSMenu` and, from iOS 17.4, an iPhone's `UIMenu`, and
+its docs say what those leave out. Everywhere else unit draws the menu, as it
+does every other overlay. `ContextMenu { presents: Presents::Unit }` keeps one
+menu unit's.
+
+```toml
+unit-native = { git = "https://github.com/diaryx-org/unit", branch = "main" }
+```
+
 `accent: Accent::System` on the root takes the accent from the system where
 unit can read one, and the theme's anywhere else. On a Mac, with the `apple`
 feature, that is the accent and highlight chosen in System Settings, and the
@@ -101,10 +128,11 @@ drawing with Blitz (dioxus-native, an app of its own) tells unit itself, on
 | `Unit::set_timer(sleep)` | at start: the host runtime's sleep | a long press fires only when the finger lifts; `PhotoViewer`'s flings, springs and slides jump to where they end |
 | `Unit::set_insets(safe)` | on a phone, at start and whenever the safe area changes | sheets, bars, dialogs, toasts and the photo viewer run under the status bar and the home indicator |
 | `Unit::set_keyboard(h)` | on a phone, as the soft keyboard rises and falls | a sheet and a toast are covered by the keyboard |
+| `Unit::set_presenter(unit_native::presenter(&window))` | at start, on a Mac and an iPhone, for a page that asks for `Presents::System` | the page's context menus are unit's |
 | `appearance: Light` or `Dark` on `UnitRoot` | where the host knows the system's appearance | the styles follow the colour scheme Blitz is given, but what is coloured from Rust (`Unit::ink`) reads `System` as light |
 
-The gallery's `WindowSize` (`gallery/src/lib.rs`) does the first for
-dioxus-native's window.
+The gallery's `WindowSize` (`gallery/src/lib.rs`) does the first and
+gives the presenter for dioxus-native's window.
 
 ## Why it is built the way it is
 

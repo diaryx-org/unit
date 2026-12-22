@@ -221,7 +221,7 @@ impl Chooser {
         let Some(pick) = self.onpick.filter(|_| !self.menu.is_empty()) else {
             return;
         };
-        unit.open_menu(self.menu.clone(), at, 0.0, move |i| pick.call(i));
+        unit.open_context_menu(self.menu.clone(), at, None, move |i| pick.call(i));
         if first {
             unit.hot_first();
         }

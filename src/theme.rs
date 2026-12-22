@@ -10,9 +10,11 @@
 //! The names follow one scheme, `--unit-<what>`, and the component styles
 //! (`style.rs`) use nothing else, so a host restyles everything from here.
 //!
-//! unit ships three: [`Theme::default`], its own; [`Theme::soft`], rounder
+//! unit ships four of its own: [`Theme::default`]; [`Theme::soft`], rounder
 //! and quieter, its faces drawn by fill rather than edge, on Diaryx's warm
-//! neutrals; and [`Theme::sharp`], square, ruled and flat. [`Theme::all`]
+//! neutrals; [`Theme::sharp`], square, ruled and flat; and [`Theme::glass`].
+//! Three more are drawn after a platform's own controls (`platform.rs`):
+//! [`Theme::macos`], [`Theme::ios`] and [`Theme::adwaita`]. [`Theme::all`]
 //! lists them by name, for a page that offers a choice.
 
 use std::fmt::Write;
@@ -75,6 +77,18 @@ pub struct Palette {
     /// glyphs can be read through, so that words on it are not lost among
     /// the words under it.
     pub glass_thick: &'static str,
+    /// A switch's groove when it is on, where a system gives it a colour of
+    /// its own (a phone's is green); `None` for the accent.
+    pub switch_on: Option<&'static str>,
+    /// A menu's highlighted row, where a system lights it with a fill of its
+    /// own rather than the accent: its face, and the text on it. A
+    /// destructive row keeps its red text on the same face. `None` for the
+    /// accent and its text, and red under a destructive row.
+    pub menu_hot: Option<(&'static str, &'static str)>,
+    /// `danger`, `success` and `warning` as what a button or a badge is
+    /// filled with, under `accent_text`; `None` is those colours themselves.
+    /// For a palette whose own are pale, to be read as words on the dark.
+    pub faces: Option<[&'static str; 3]>,
 }
 
 impl Palette {
@@ -104,6 +118,9 @@ impl Palette {
         glass_edge: "rgba(255, 255, 255, 0.6)",
         glass_lit: "rgba(255, 255, 255, 0.85)",
         glass_thick: "rgba(255, 255, 255, 0.72)",
+        switch_on: None,
+        menu_hot: None,
+        faces: None,
     };
 
     /// [`Theme::glass`]'s by day: unit's own, with the inks that are read on
@@ -148,6 +165,9 @@ impl Palette {
         glass_edge: "rgba(255, 255, 255, 0.18)",
         glass_lit: "rgba(255, 255, 255, 0.32)",
         glass_thick: "rgba(44, 44, 48, 0.52)",
+        switch_on: None,
+        menu_hot: None,
+        faces: None,
     };
 
     /// [`Theme::soft`]'s light: Diaryx's warm paper and ink, its blue.
@@ -179,6 +199,9 @@ impl Palette {
         glass_edge: "rgba(255, 255, 255, 0.6)",
         glass_lit: "rgba(255, 255, 255, 0.85)",
         glass_thick: "rgba(255, 252, 246, 0.72)",
+        switch_on: None,
+        menu_hot: None,
+        faces: None,
     };
 
     /// [`Theme::soft`]'s dark: warm greys, never black, and a light blue
@@ -210,6 +233,9 @@ impl Palette {
         glass_edge: "rgba(255, 255, 255, 0.18)",
         glass_lit: "rgba(255, 255, 255, 0.32)",
         glass_thick: "rgba(48, 45, 42, 0.52)",
+        switch_on: None,
+        menu_hot: None,
+        faces: None,
     };
 
     /// [`Theme::sharp`]'s light: white, black ink, and rules in between.
@@ -239,6 +265,9 @@ impl Palette {
         glass_edge: "#111111",
         glass_lit: "#f0f0f0",
         glass_thick: "#ffffff",
+        switch_on: None,
+        menu_hot: None,
+        faces: None,
     };
 
     /// [`Theme::sharp`]'s dark: the light turned over.
@@ -268,6 +297,9 @@ impl Palette {
         glass_edge: "#f2f2f2",
         glass_lit: "#1e1e1e",
         glass_thick: "#0a0a0a",
+        switch_on: None,
+        menu_hot: None,
+        faces: None,
     };
 
     /// This palette with the system's accent, focus ring and selection.
@@ -278,7 +310,15 @@ impl Palette {
         self
     }
 
-    fn entries(&self) -> [(&'static str, &'static str); 25] {
+    fn entries(&self) -> [(&'static str, &'static str); 33] {
+        let (hot, hot_text) = self.menu_hot.unwrap_or((self.accent, self.accent_text));
+        let [danger_face, success_face, warning_face] =
+            self.faces
+                .unwrap_or([self.danger, self.success, self.warning]);
+        let (hot_danger, hot_danger_text) = match self.menu_hot {
+            Some((face, _)) => (face, self.danger),
+            None => (danger_face, self.accent_text),
+        };
         [
             ("bg", self.bg),
             ("surface", self.surface),
@@ -294,6 +334,9 @@ impl Palette {
             ("accent", self.accent),
             ("accent-text", self.accent_text),
             ("danger", self.danger),
+            ("danger-face", danger_face),
+            ("success-face", success_face),
+            ("warning-face", warning_face),
             ("success", self.success),
             ("warning", self.warning),
             ("focus", self.focus),
@@ -305,6 +348,11 @@ impl Palette {
             ("glass-edge", self.glass_edge),
             ("glass-lit", self.glass_lit),
             ("glass-thick", self.glass_thick),
+            ("switch-on", self.switch_on.unwrap_or(self.accent)),
+            ("menu-hot", hot),
+            ("menu-hot-text", hot_text),
+            ("menu-hot-danger", hot_danger),
+            ("menu-hot-danger-text", hot_danger_text),
         ]
     }
 }
@@ -341,12 +389,40 @@ pub struct Metrics {
     pub gap: f64,
     /// A control's corners.
     pub radius: f64,
-    /// A raised surface's corners: a card, a group of rows, a menu, a
-    /// dialog.
+    /// A raised surface's corners: a card, a group of rows, a pane of glass.
     pub radius_large: f64,
+    /// The corners of what floats over the page: a menu, a dialog, a sheet,
+    /// a toast. A raised surface's unless a theme rounds its floats more.
+    pub radius_float: f64,
     /// The corners of what sits inside a control or a surface: a menu's
     /// highlighted row, a segment's face, a checkbox.
     pub radius_small: f64,
+    /// A switch.
+    pub switch: SwitchSize,
+}
+
+/// A switch's size, in CSS pixels: its groove, and how wide its knob is. The
+/// knob stands [`SwitchSize::INSET`] in from the groove all round, so its
+/// height is the groove's less twice that; as wide as it is high it is a
+/// circle, and wider, a pill.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SwitchSize {
+    pub width: f64,
+    pub height: f64,
+    pub knob: f64,
+}
+
+impl SwitchSize {
+    /// The groove's padding round the knob (`.unit-switch-track`).
+    pub const INSET: f64 = 2.0;
+
+    pub const fn new(width: f64, height: f64, knob: f64) -> SwitchSize {
+        SwitchSize {
+            width,
+            height,
+            knob,
+        }
+    }
 }
 
 impl Metrics {
@@ -357,7 +433,9 @@ impl Metrics {
         gap: 8.0,
         radius: 6.0,
         radius_large: 10.0,
+        radius_float: 10.0,
         radius_small: 4.0,
+        switch: SwitchSize::new(32.0, 18.0, 14.0),
     };
 
     /// For a finger: 44-point targets, as Apple's guidelines ask.
@@ -367,7 +445,9 @@ impl Metrics {
         gap: 12.0,
         radius: 10.0,
         radius_large: 14.0,
+        radius_float: 14.0,
         radius_small: 8.0,
+        switch: SwitchSize::new(51.0, 31.0, 27.0),
     };
 
     /// For a terminal's cells ([`Density::Cell`]): a control a row high,
@@ -379,7 +459,9 @@ impl Metrics {
         gap: 10.0,
         radius: 0.0,
         radius_large: 0.0,
+        radius_float: 0.0,
         radius_small: 0.0,
+        switch: SwitchSize::new(32.0, 18.0, 14.0),
     };
 
     /// These sizes with other corners: what a theme of another shape
@@ -387,18 +469,45 @@ impl Metrics {
     pub const fn rounded(mut self, radius: f64, large: f64, small: f64) -> Metrics {
         self.radius = radius;
         self.radius_large = large;
+        self.radius_float = large;
         self.radius_small = small;
         self
     }
 
-    fn entries(&self) -> [(&'static str, f64); 6] {
+    /// These sizes with what floats rounder, or squarer, than a card.
+    pub const fn floating(mut self, radius: f64) -> Metrics {
+        self.radius_float = radius;
+        self
+    }
+
+    /// These sizes with a switch of another size.
+    pub const fn switching(mut self, switch: SwitchSize) -> Metrics {
+        self.switch = switch;
+        self
+    }
+
+    fn entries(&self) -> [(&'static str, f64); 12] {
         [
             ("control-height", self.control),
             ("font-size", self.font_size),
             ("gap", self.gap),
             ("radius", self.radius),
             ("radius-large", self.radius_large),
+            ("radius-float", self.radius_float),
             ("radius-small", self.radius_small),
+            ("switch-width", self.switch.width),
+            ("switch-height", self.switch.height),
+            ("switch-knob", self.switch.knob),
+            (
+                "switch-knob-height",
+                self.switch.height - 2.0 * SwitchSize::INSET,
+            ),
+            // How far the knob slides: the groove less its padding and the
+            // knob.
+            (
+                "switch-travel",
+                self.switch.width - 2.0 * SwitchSize::INSET - self.switch.knob,
+            ),
         ]
     }
 }
@@ -672,7 +781,8 @@ pub struct Motion {
     pub grow: f64,
     /// How large a menu starts, and ends, at the corner it opens from:
     /// [`grow`](Motion::grow)'s size, or far smaller for one that pours out
-    /// of the control that opened it.
+    /// of the control that opened it. 1 for a menu that opens where it is,
+    /// and never pours, though it be glass: a desktop's.
     pub pour: f64,
     /// How far, in pixels, what rises from the bottom (a sheet, a toast)
     /// starts below where it ends.
@@ -1015,6 +1125,9 @@ impl Theme {
             Theme::soft(),
             Theme::sharp(),
             Theme::glass(),
+            Theme::macos(),
+            Theme::ios(),
+            Theme::adwaita(),
         ]
     }
 
@@ -1141,7 +1254,10 @@ mod tests {
     fn every_shipped_theme_is_whole_and_named() {
         let all = Theme::all();
         let names: Vec<_> = all.iter().map(|t| t.name).collect();
-        assert_eq!(names, ["Unit", "Soft", "Sharp", "Glass"]);
+        assert_eq!(
+            names,
+            ["Unit", "Soft", "Sharp", "Glass", "macOS", "iOS", "Adwaita"]
+        );
         let reference = Theme::default().css();
         let declared = |css: &str| -> Vec<String> {
             css.lines()

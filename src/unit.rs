@@ -24,6 +24,7 @@ use dioxus::html::{Key, Modifiers, NamedKey};
 use dioxus::prelude::*;
 
 use crate::layer::LayerState;
+use crate::present::{Presenter, Presents};
 use crate::theme::{Accent, Appearance, Density, MotionSetting, SystemColours, Theme};
 
 /// What the host answers for the page: the clipboard, for a dialog's field.
@@ -120,6 +121,10 @@ pub struct Unit {
     /// [`Sizes::tall`](crate::menu::Sizes::tall) and
     /// [`Sizes::max_width`](crate::menu::Sizes::max_width).
     menu_limits: CopyValue<(Option<f64>, Option<f64>)>,
+    /// What shows the system's own menus, and whether the page asks for
+    /// them (`present.rs`).
+    pub(crate) presenter: CopyValue<Option<Rc<dyn Presenter>>>,
+    pub(crate) presents: CopyValue<Presents>,
 }
 
 impl PartialEq for Unit {
@@ -172,6 +177,8 @@ pub fn use_unit_provider(keys: Keys, activates: bool) -> Unit {
         motion: CopyValue::new(MotionSetting::System),
         finger: CopyValue::new(None),
         menu_limits: CopyValue::new((None, None)),
+        presenter: CopyValue::new(None),
+        presents: CopyValue::new(Presents::Unit),
     });
     unit.keys.clone().set(keys);
     unit.activates.clone().set(activates);
@@ -249,10 +256,14 @@ impl Unit {
     }
 
     /// Whether a menu pours out of what opened it and back into it: where
-    /// what floats is glass ([`Shape::glassy`](crate::Shape::glassy)), and
-    /// the page is not a terminal's cells.
+    /// what floats is glass ([`Shape::glassy`](crate::Shape::glassy)), the
+    /// theme's menus pour ([`Motion::pour`](crate::Motion::pour)), and the
+    /// page is not a terminal's cells.
     pub(crate) fn pours(&self) -> bool {
-        self.theme.peek().shape.floats_glass() && *self.density.peek() != Density::Cell
+        let theme = self.theme.peek();
+        theme.shape.floats_glass()
+            && theme.motion.pour < 1.0
+            && *self.density.peek() != Density::Cell
     }
 
     /// The safe area, and the keyboard's height, as last set.
@@ -624,6 +635,10 @@ pub fn UnitRoot(
     activates: bool,
     /// The theme; [`Theme::default`] unless given.
     theme: Option<Theme>,
+    /// Who draws a context menu: unit, or the system, where the host has
+    /// given unit what shows one ([`Unit::set_presenter`]).
+    #[props(default)]
+    presents: Presents,
     /// Whether the page moves: as the system asks, unless the host knows
     /// better ([`MotionSetting`]).
     #[props(default)]
@@ -638,6 +653,7 @@ pub fn UnitRoot(
 ) -> Element {
     let unit = use_unit_provider(keys, activates);
     unit.density.clone().set(density);
+    unit.set_presents(presents);
     if *unit.motion.peek() != motion {
         unit.motion.clone().set(motion);
     }

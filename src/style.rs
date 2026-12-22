@@ -31,16 +31,16 @@ pub const CSS: &str = r#"
 /* Menus: rows and separators the heights menu::Sizes says */
 .unit-menu { position: absolute; padding: 5px 0; font-size: 13px;
              background: var(--unit-float); color: var(--unit-text);
-             border: var(--unit-float-edge) solid var(--unit-float-line); border-radius: var(--unit-radius-large);
+             border: var(--unit-float-edge) solid var(--unit-float-line); border-radius: var(--unit-radius-float);
              box-shadow: var(--unit-float-shadow);
              -webkit-backdrop-filter: var(--unit-float-filter); backdrop-filter: var(--unit-float-filter);
              --blitz-glass: var(--unit-float-lens); }
 .unit-item { display: flex; height: 24px; line-height: 24px; margin: 0 var(--unit-menu-inset); padding: 0 8px 0 0;
              border-radius: var(--unit-radius-small); }
-.unit-item.hot { background: var(--unit-accent); color: var(--unit-accent-text); }
+.unit-item.hot { background: var(--unit-menu-hot); color: var(--unit-menu-hot-text); }
 .unit-item.off { color: var(--unit-dim); }
 .unit-item.danger { color: var(--unit-danger); }
-.unit-item.danger.hot { background: var(--unit-danger); color: var(--unit-accent-text); }
+.unit-item.danger.hot { background: var(--unit-menu-hot-danger); color: var(--unit-menu-hot-danger-text); }
 .unit-item .unit-svg { flex: none; align-self: center; margin-right: 6px; }
 /* A dot of colour in an icon's place: a 10px circle in the icon's box. */
 .unit-item-dot { display: flex; flex: none; align-self: center; align-items: center; justify-content: center;
@@ -52,7 +52,7 @@ pub const CSS: &str = r#"
 /* A label longer than the menu is wide is cut short. */
 .unit-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .unit-key { flex: none; padding-left: 18px; color: var(--unit-dim); }
-.unit-item.hot .unit-key { color: var(--unit-accent-text); }
+.unit-item.hot .unit-key { color: inherit; }
 /* A tick and a submenu's arrow are icons in a column of their own: no gap after them. */
 .unit-tick .unit-svg, .unit-key .unit-svg { margin-right: 0; }
 .unit-sep { height: 9px; padding: 4px 10px; }
@@ -72,8 +72,8 @@ pub const CSS: &str = r#"
 .unit-cell.on { background: var(--unit-selection); color: var(--unit-text); }
 .unit-cell.off { color: var(--unit-dim); }
 .unit-cell.danger { color: var(--unit-danger); }
-.unit-cell.hot { background: var(--unit-accent); color: var(--unit-accent-text); }
-.unit-cell.danger.hot { background: var(--unit-danger); }
+.unit-cell.hot { background: var(--unit-menu-hot); color: var(--unit-menu-hot-text); }
+.unit-cell.danger.hot { background: var(--unit-menu-hot-danger); color: var(--unit-menu-hot-danger-text); }
 /* A label too long for its cell is cut short inside it, with room either
    side: two labels never touch. */
 .unit-cell-label { display: block; max-width: 100%; padding: 0 6px; white-space: nowrap;
@@ -110,7 +110,7 @@ pub const CSS: &str = r#"
 .unit-modal { overscroll-behavior: contain; touch-action: pan-x pan-y; }
 .unit-dialog { width: 380px; max-width: 100%; padding: 16px 18px 14px; white-space: normal;
                background: var(--unit-float); color: var(--unit-text);
-               border: var(--unit-float-edge) solid var(--unit-float-line); border-radius: var(--unit-radius-large);
+               border: var(--unit-float-edge) solid var(--unit-float-line); border-radius: var(--unit-radius-float);
                box-shadow: var(--unit-float-shadow);
                -webkit-backdrop-filter: var(--unit-float-filter); backdrop-filter: var(--unit-float-filter);
              --blitz-glass: var(--unit-float-lens); }
@@ -137,7 +137,7 @@ pub const CSS: &str = r#"
 .unit-actions { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 480px;
                 white-space: normal; pointer-events: auto; }
 .unit-actions-group { display: flex; flex-direction: column; overflow: hidden;
-                      background: var(--unit-float); border-radius: var(--unit-radius-large);
+                      background: var(--unit-float); border-radius: var(--unit-radius-float);
                       border: var(--unit-float-edge) solid var(--unit-float-line);
                       box-shadow: var(--unit-float-shadow);
                       -webkit-backdrop-filter: var(--unit-float-filter); backdrop-filter: var(--unit-float-filter);
@@ -154,12 +154,12 @@ pub const CSS: &str = r#"
 .unit-action.off { color: var(--unit-dim); }
 .unit-action:hover, .unit-actions-cancel:hover { background: var(--unit-control-hover); }
 .unit-actions-cancel { font-weight: 700; background: var(--unit-float);
-                       border: var(--unit-float-edge) solid var(--unit-float-line); border-radius: var(--unit-radius-large);
+                       border: var(--unit-float-edge) solid var(--unit-float-line); border-radius: var(--unit-radius-float);
                        box-shadow: var(--unit-float-shadow);
                        -webkit-backdrop-filter: var(--unit-float-filter); backdrop-filter: var(--unit-float-filter);
              --blitz-glass: var(--unit-float-lens); }
 .unit-action.hot, .unit-actions-cancel.hot { background: var(--unit-accent); color: var(--unit-accent-text); }
-.unit-action.danger.hot { background: var(--unit-danger); color: var(--unit-accent-text); }
+.unit-action.danger.hot { background: var(--unit-danger-face); color: var(--unit-accent-text); }
 .unit-root[data-density="cell"] .unit-actions-place { justify-content: flex-start; padding: 72px 20px 24px; }
 .unit-root[data-density="cell"] .unit-actions { gap: 24px; }
 .unit-root[data-density="cell"] .unit-actions-group { border-radius: 0; padding-bottom: 23px; }
@@ -173,7 +173,7 @@ pub const CSS: &str = r#"
 .unit-toast { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px;
               max-width: 90%; white-space: normal;
               background: var(--unit-float); color: var(--unit-text);
-              border: var(--unit-float-edge) solid var(--unit-float-line); border-radius: var(--unit-radius-large);
+              border: var(--unit-float-edge) solid var(--unit-float-line); border-radius: var(--unit-radius-float);
               box-shadow: var(--unit-float-shadow);
               -webkit-backdrop-filter: var(--unit-float-filter); backdrop-filter: var(--unit-float-filter);
              --blitz-glass: var(--unit-float-lens); }
@@ -195,8 +195,8 @@ pub const CSS: &str = r#"
 .unit-button:hover:where(:not([disabled])) { background: var(--unit-control-hover); }
 .unit-button.unit-primary { background: var(--unit-accent); color: var(--unit-accent-text);
                             border-color: var(--unit-accent); }
-.unit-button.unit-danger { background: var(--unit-danger); color: var(--unit-accent-text);
-                           border-color: var(--unit-danger); }
+.unit-button.unit-danger { background: var(--unit-danger-face); color: var(--unit-accent-text);
+                           border-color: var(--unit-danger-face); }
 /* A face in the accent's or the danger's colour keeps it under the pointer,
    let a little of what is behind through: whatever colours the theme gives. */
 .unit-button.unit-primary:hover:where(:not([disabled])),
@@ -219,7 +219,7 @@ pub const CSS: &str = r#"
 .unit-file-button > .unit-button { pointer-events: none; }
 .unit-file-button:hover > .unit-button:where(:not(.unit-face-disabled)) { background: var(--unit-control-hover); }
 .unit-file-button:hover > .unit-button.unit-primary:where(:not(.unit-face-disabled)) { background: var(--unit-accent); opacity: 0.86; }
-.unit-file-button:hover > .unit-button.unit-danger:where(:not(.unit-face-disabled)) { background: var(--unit-danger); opacity: 0.86; }
+.unit-file-button:hover > .unit-button.unit-danger:where(:not(.unit-face-disabled)) { background: var(--unit-danger-face); opacity: 0.86; }
 .unit-file-button:hover > .unit-button.unit-ghost:where(:not(.unit-face-disabled)) { background: var(--unit-control-hover); }
 .unit-button.unit-face-disabled { color: var(--unit-dim); box-shadow: none; }
 /* The renderer's own file input, unseen over the face: a press lands on it.
@@ -247,14 +247,13 @@ pub const CSS: &str = r#"
 .unit-check.on .unit-check-box { background: var(--unit-accent); border-color: var(--unit-accent); }
 .unit-check.off, .unit-switch.off, .unit-slider.off { color: var(--unit-dim); }
 .unit-switch-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.unit-switch-track { display: flex; flex: none; width: 32px; height: 18px; padding: 2px;
+.unit-switch-track { display: flex; flex: none; padding: 2px;
+                     width: var(--unit-switch-width); height: var(--unit-switch-height);
                      background: var(--unit-border); border-radius: var(--unit-pill); }
-.unit-switch.on .unit-switch-track { background: var(--unit-accent); }
-/* The knob slides across rather than jumping: the track's width less its
-   padding and the knob's, at each density. */
-.unit-switch.on .unit-switch-knob { transform: translateX(14px); }
-.unit-root[data-density="touch"] .unit-switch.on .unit-switch-knob { transform: translateX(20px); }
-.unit-switch-knob { width: 14px; height: 14px; border-radius: var(--unit-pill); background: #ffffff;
+.unit-switch.on .unit-switch-track { background: var(--unit-switch-on); }
+/* The knob slides across rather than jumping. */
+.unit-switch.on .unit-switch-knob { transform: translateX(var(--unit-switch-travel)); }
+.unit-switch-knob { width: var(--unit-switch-knob); height: var(--unit-switch-knob-height); border-radius: var(--unit-pill); background: #ffffff;
                     box-shadow: var(--unit-raised-shadow); }
 .unit-radios { display: flex; flex-direction: column; gap: 4px; }
 .unit-radios.unit-row { flex-direction: row; gap: 14px; }
@@ -270,8 +269,6 @@ pub const CSS: &str = r#"
 .unit-root[data-density="touch"] .unit-radio-ring { width: 24px; height: 24px; border-radius: 12px; }
 .unit-root[data-density="touch"] .unit-check-box { border-radius: var(--unit-radius-small); font-size: 16px; }
 .unit-root[data-density="touch"] .unit-radio-dot { width: 10px; height: 10px; border-radius: 5px; }
-.unit-root[data-density="touch"] .unit-switch-track { width: 51px; height: 31px; }
-.unit-root[data-density="touch"] .unit-switch-knob { width: 27px; height: 27px; }
 .unit-segmented { display: inline-flex; align-self: flex-start; max-width: 100%;
                   height: var(--unit-control-height); padding: 0 2px; gap: 2px;
                   background: var(--unit-track); border-radius: var(--unit-radius); }
@@ -513,7 +510,7 @@ pub const CSS: &str = r#"
 .unit-modal-place.unit-sheet-place { justify-content: flex-end; padding: 0; }
 .unit-modal { max-width: 100%; max-height: 100%; overflow: auto; padding: 14px 16px;
               background: var(--unit-float); color: var(--unit-text);
-              border: var(--unit-float-edge) solid var(--unit-float-line); border-radius: var(--unit-radius-large);
+              border: var(--unit-float-edge) solid var(--unit-float-line); border-radius: var(--unit-radius-float);
               box-shadow: var(--unit-float-shadow);
               -webkit-backdrop-filter: var(--unit-float-filter); backdrop-filter: var(--unit-float-filter);
              --blitz-glass: var(--unit-float-lens); }
@@ -565,9 +562,9 @@ pub const CSS: &str = r#"
               border-radius: var(--unit-pill); background: var(--unit-track); border: 1px solid var(--unit-track); }
 /* A badge's tone is a fill under the accent's text: white, or dark where a
    theme's dark tones are light. */
-.unit-badge.unit-success { background: var(--unit-success); border-color: var(--unit-success); color: var(--unit-accent-text); }
-.unit-badge.unit-warning { background: var(--unit-warning); border-color: var(--unit-warning); color: var(--unit-accent-text); }
-.unit-badge.unit-danger { background: var(--unit-danger); border-color: var(--unit-danger); color: var(--unit-accent-text); }
+.unit-badge.unit-success { background: var(--unit-success-face); border-color: var(--unit-success-face); color: var(--unit-accent-text); }
+.unit-badge.unit-warning { background: var(--unit-warning-face); border-color: var(--unit-warning-face); color: var(--unit-accent-text); }
+.unit-badge.unit-danger { background: var(--unit-danger-face); border-color: var(--unit-danger-face); color: var(--unit-accent-text); }
 .unit-progress { height: 6px; overflow: hidden; border-radius: var(--unit-pill); background: var(--unit-track); }
 .unit-progress-fill { height: 100%; background: var(--unit-accent); }
 .unit-callout { display: flex; align-items: flex-start; gap: 8px;
@@ -776,11 +773,11 @@ pub const CSS: &str = r#"
     from { transform: translate(var(--unit-pour-x), var(--unit-pour-y)) scale(var(--unit-pour-sx), var(--unit-pour-sy));
            border-radius: var(--unit-pour-rx) / var(--unit-pour-ry); }
     to { transform: translate(0px, 0px) scale(1, 1);
-         border-radius: var(--unit-radius-large) / var(--unit-radius-large); }
+         border-radius: var(--unit-radius-float) / var(--unit-radius-float); }
 }
 @keyframes unit-pour-in {
     from { visibility: visible; transform: translate(0px, 0px) scale(1, 1);
-           border-radius: var(--unit-radius-large) / var(--unit-radius-large); }
+           border-radius: var(--unit-radius-float) / var(--unit-radius-float); }
     to { visibility: visible;
          transform: translate(var(--unit-pour-x), var(--unit-pour-y)) scale(var(--unit-pour-sx), var(--unit-pour-sy));
          border-radius: var(--unit-pour-rx) / var(--unit-pour-ry); }

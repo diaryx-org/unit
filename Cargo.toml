@@ -3,7 +3,8 @@
 # assistive tech on each: no JavaScript, no DOM focus moved from code, every
 # overlay mounted from the first frame. See src/lib.rs for why each of those.
 #
-# The library at the root, and `gallery/`, every component on one page, which
+# The library at the root, `native/`, the system's own menus for it on a Mac
+# and an iPhone, and `gallery/`, every component on one page, which
 # runs on Blitz, on the web, and headless under test. It began in leaf's
 # crates/unit.
 #
@@ -11,8 +12,8 @@
 #     cargo test -p unit-gallery                  # every component, laid out by Blitz
 #     cargo run -p unit-gallery                   # the gallery, in a window
 [workspace]
-members = ["gallery"]
-default-members = [".", "gallery"]
+members = ["gallery", "native"]
+default-members = [".", "gallery", "native"]
 
 [package]
 name = "unit"

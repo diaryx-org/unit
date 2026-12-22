@@ -4432,3 +4432,122 @@ fn a_submenu_over_its_parent_begins_with_the_way_back() {
     assert_eq!(said(&doc), before, "nothing chosen");
     // (Left and Escape go back as well: the menu's own tests.)
 }
+
+/// What a host would show the system's menus with, here a list of what it
+/// was asked for; `shows` is whether it can.
+struct Asked {
+    menus: std::cell::RefCell<Vec<unit::SystemMenu>>,
+    shows: bool,
+}
+
+impl unit::Presenter for Asked {
+    fn menu(&self, menu: &unit::SystemMenu) -> bool {
+        self.menus.borrow_mut().push(menu.clone());
+        self.shows
+    }
+}
+
+/// Two context menus on a page that asks for the system's, the second of
+/// which asks for unit's, and what the last one chose.
+#[derive(Props, Clone)]
+struct Presented {
+    asked: std::rc::Rc<Asked>,
+}
+
+impl PartialEq for Presented {
+    fn eq(&self, other: &Self) -> bool {
+        std::rc::Rc::ptr_eq(&self.asked, &other.asked)
+    }
+}
+
+#[allow(non_snake_case)]
+fn PresentedPage(p: Presented) -> Element {
+    use unit::prelude::*;
+    #[component]
+    fn Menus(asked: Presented) -> Element {
+        let unit = use_unit();
+        use_hook(|| {
+            unit.set_viewport(600.0, 400.0);
+            unit.set_presenter(Some(asked.asked.clone()));
+        });
+        let mut said = use_signal(|| "Nothing yet.".to_string());
+        let entries: Vec<Entry> = vec![Item::new(1, "Copy").into(), Item::new(2, "Paste").into()];
+        rsx! {
+            ContextMenu { entries: entries.clone(), onpick: move |i| said.set(format!("Chose {i}.")),
+                div { class: "asks", style: "height: 40px", "The system's" }
+            }
+            ContextMenu { entries, presents: Presents::Unit, onpick: move |i| said.set(format!("Chose {i}.")),
+                div { class: "keeps", style: "height: 40px", "Unit's" }
+            }
+            div { class: "gallery-said", "{said}" }
+        }
+    }
+    rsx! {
+        UnitRoot { presents: Presents::System, appearance: Appearance::Dark, motion: MotionSetting::Reduced,
+            Menus { asked: p }
+        }
+    }
+}
+
+fn presented(shows: bool) -> (DioxusDocument, std::rc::Rc<Asked>) {
+    let asked = std::rc::Rc::new(Asked {
+        menus: Default::default(),
+        shows,
+    });
+    let props = Presented {
+        asked: asked.clone(),
+    };
+    let vdom = VirtualDom::new_with_props(PresentedPage, props);
+    let mut doc = DioxusDocument::new(vdom, DocumentConfig::default());
+    doc.inner
+        .borrow_mut()
+        .set_viewport(Viewport::new(600, 400, 1.0, ColorScheme::Light));
+    doc.initial_build();
+    settle(&mut doc);
+    (doc, asked)
+}
+
+/// A page that asks for the system's menus gets the host's: told what the
+/// menu holds, where and in which appearance, unit drawing none, and the
+/// choice reaching the page from outside its runtime.
+#[test]
+fn the_systems_menu_is_shown_where_the_page_asks_and_its_choice_comes_back() {
+    let (mut doc, asked) = presented(true);
+    let area = find(&doc, ".asks", "The system's");
+    let (x, y, w, h) = rect(&doc, area);
+    right_click(&mut doc, area);
+    assert!(!menu_open(&doc), "unit drew a menu under the system's");
+    let menu = asked.menus.borrow_mut().pop().expect("no menu asked for");
+    assert!(asked.menus.borrow().is_empty(), "asked for twice");
+    assert_eq!(menu.entries.len(), 2);
+    assert_eq!(menu.appearance, unit::Appearance::Dark);
+    assert_eq!(menu.at, (x + w / 2.0, y + h / 2.0));
+    std::thread::spawn(move || menu.reply.choose(2))
+        .join()
+        .unwrap();
+    settle(&mut doc);
+    assert_eq!(said(&doc), "Chose 2.");
+
+    // Dismissed: let go, and nothing is chosen.
+    right_click(&mut doc, area);
+    drop(asked.menus.borrow_mut().pop());
+    settle(&mut doc);
+    assert_eq!(said(&doc), "Chose 2.");
+}
+
+/// unit draws the menu where the host cannot show it, and where the menu
+/// itself says unit does.
+#[test]
+fn unit_draws_a_menu_the_system_does_not() {
+    let (mut doc, asked) = presented(false);
+    let area = find(&doc, ".asks", "The system's");
+    right_click(&mut doc, area);
+    assert_eq!(asked.menus.borrow().len(), 1);
+    assert!(menu_open(&doc), "no menu at all");
+
+    let (mut doc, asked) = presented(true);
+    let area = find(&doc, ".keeps", "Unit's");
+    right_click(&mut doc, area);
+    assert!(asked.menus.borrow().is_empty(), "the system was asked");
+    assert!(menu_open(&doc));
+}

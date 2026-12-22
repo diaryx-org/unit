@@ -1,0 +1,44 @@
+# The system's own menus for a page of unit's components: an `NSMenu` on a
+# Mac, a `UIMenu` on an iPhone, given to unit by the host whose window the
+# page is in (`Unit::set_presenter`). A crate of its own, so that unit needs
+# only Dioxus and has no window.
+#
+# On any other platform there is no presenter, and unit draws every menu.
+[package]
+name = "unit-native"
+version = "0.0.0"
+edition = "2024"
+description = "The system's own menus for unit, on a Mac and an iPhone."
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/diaryx-org/unit"
+publish = false
+
+[dependencies]
+unit = { path = ".." }
+raw-window-handle = "0.6"
+
+# The versions winit and wgpu already bring, so a Blitz window builds them once.
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+dispatch2 = "0.3"
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+    "std", "objc2-core-foundation", "NSAppearance", "NSCell", "NSControl", "NSEvent", "NSImage",
+    "NSMenu", "NSMenuItem", "NSResponder", "NSView", "NSWindow",
+] }
+objc2-foundation = { version = "0.3", default-features = false, features = [
+    "std", "objc2-core-foundation", "NSGeometry", "NSObject", "NSString",
+] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "objc2", "CFCGTypes"] }
+objc2-foundation = { version = "0.3", default-features = false, features = [
+    "std", "NSArray", "NSObject", "NSString",
+] }
+objc2-ui-kit = { version = "0.3", default-features = false, features = [
+    "std", "block2", "objc2-core-foundation", "UIAction", "UIButton", "UICommand", "UIContextMenuConfiguration",
+    "UIContextMenuInteraction", "UIControl", "UIImage", "UIInterface", "UIMenu", "UIMenuElement",
+    "UIResponder", "UIView", "UIWindow",
+] }

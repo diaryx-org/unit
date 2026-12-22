@@ -28,9 +28,20 @@ pub fn Gallery() -> Element {
     let density = use_signal(|| density);
     let theme = use_signal(chosen_theme);
     let motion = use_signal(chosen_motion);
+    let presents = use_signal(chosen_presents);
     rsx! {
-        Shown { appearance, density, theme, motion, accent: Accent::System }
+        Shown { appearance, density, theme, motion, presents, accent: Accent::System }
     }
+}
+
+/// Who draws the page's context menu: the system, with the environment's
+/// UNIT_PRESENTS=system; unit otherwise.
+fn chosen_presents() -> Presents {
+    #[cfg(not(target_arch = "wasm32"))]
+    if std::env::var("UNIT_PRESENTS").is_ok_and(|p| p == "system") {
+        return Presents::System;
+    }
+    Presents::Unit
 }
 
 /// How the page moves: the environment's UNIT_MOTION (full, reduced), or a
@@ -48,12 +59,17 @@ fn chosen_motion() -> MotionSetting {
 }
 
 /// Which of unit's themes the page starts in: the environment's
-/// UNIT_THEME (unit, soft, sharp), or a web page's `?theme=soft`.
+/// UNIT_THEME (unit, soft, sharp, glass, macos, ios, adwaita, or platform
+/// for the one drawn after this machine's), or a web page's `?theme=soft`.
 fn chosen_theme() -> usize {
     #[cfg(not(target_arch = "wasm32"))]
     let asked = std::env::var("UNIT_THEME").unwrap_or_default();
     #[cfg(target_arch = "wasm32")]
     let asked = web_query("theme");
+    let asked = match asked.as_str() {
+        "platform" => Look::platform().theme.name.to_string(),
+        _ => asked,
+    };
     Theme::all()
         .iter()
         .position(|t| t.name.eq_ignore_ascii_case(&asked))
@@ -117,8 +133,9 @@ pub fn GallerySized(width: f64, height: f64, #[props(default)] moving: bool) -> 
             MotionSetting::Reduced
         }
     });
+    let presents = use_signal(chosen_presents);
     rsx! {
-        Shown { appearance, density, theme, motion, accent: Accent::Theme, size: (width, height) }
+        Shown { appearance, density, theme, motion, presents, accent: Accent::Theme, size: (width, height) }
     }
 }
 
@@ -140,8 +157,9 @@ pub fn GalleryAt(
     let theme = use_signal(|| theme);
     // Still: the audit reads every look as it is at rest.
     let motion = use_signal(|| MotionSetting::Reduced);
+    let presents = use_signal(|| Presents::Unit);
     rsx! {
-        Shown { appearance, density, theme, motion, accent: Accent::Theme, size }
+        Shown { appearance, density, theme, motion, presents, accent: Accent::Theme, size }
     }
 }
 
@@ -152,6 +170,7 @@ fn Shown(
     /// Which of [`Theme::all`].
     theme: Signal<usize>,
     motion: Signal<MotionSetting>,
+    presents: Signal<Presents>,
     accent: Accent,
     size: Option<(f64, f64)>,
 ) -> Element {
@@ -185,10 +204,10 @@ fn Shown(
         }
     }
     rsx! {
-        UnitRoot { appearance: appearance(), density: density(), accent, theme: shown, motion: motion(), class: "gallery",
+        UnitRoot { appearance: appearance(), density: density(), accent, theme: shown, motion: motion(), presents: presents(), class: "gallery",
             style { {GALLERY_CSS} }
             Sized { size }
-            Page { appearance, density, theme, motion }
+            Page { appearance, density, theme, motion, presents }
             // The page's own element, outside any component, as a host's
             // editor is: unit's styles leave its box as the page drew it.
             div { class: "gallery-own" }
@@ -284,6 +303,7 @@ fn WindowSize() -> Element {
     use_hook(|| {
         let (w, h) = logical(window.as_ref());
         unit.set_viewport(w, h);
+        unit.set_presenter(unit_native::presenter(&*window));
     });
     let resized = window.clone();
     dioxus_native::use_window_event(move |event, _| {
@@ -332,6 +352,10 @@ fn thread_sleep(
     Box::pin(Sleep(state))
 }
 
+/// How many of [`Theme::all`] are unit's own, before those drawn after a
+/// platform.
+const OWN_THEMES: usize = 4;
+
 const GALLERY_CSS: &str = r#"
 html, body { margin: 0; }
 .gallery { min-height: 100vh; padding: 20px 24px 80px; }
@@ -378,6 +402,7 @@ fn Page(
     density: Signal<Density>,
     theme: Signal<usize>,
     motion: Signal<MotionSetting>,
+    presents: Signal<Presents>,
 ) -> Element {
     let unit = use_unit();
     #[cfg(not(target_arch = "wasm32"))]
@@ -562,6 +587,7 @@ fn Page(
     // a status bar, its foot ends above a home indicator, and what it says
     // over the top sits under the one.
     let (safe, _) = unit.edges();
+    let names: Vec<String> = Theme::all().iter().map(|t| t.name.to_string()).collect();
     rsx! {
         style {
             ".gallery {{ padding: {20.0 + safe.top}px {24.0 + safe.right}px {80.0 + safe.bottom}px {24.0 + safe.left}px; }} \
@@ -571,10 +597,11 @@ fn Page(
             Stack { axis: Axis::Horizontal, align: Align::Center, wrap: true,
                 Heading { level: 1, "unit" }
                 Spacer {}
+                // unit's own; those drawn after a platform are in a card.
                 Segmented {
                     label: "Theme",
-                    options: Theme::all().iter().map(|t| t.name.to_string()).collect::<Vec<String>>(),
-                    selected: Some(theme()),
+                    options: names[..OWN_THEMES].to_vec(),
+                    selected: Some(theme()).filter(|&t| t < OWN_THEMES),
                     onchange: move |i| theme.clone().set(i),
                 }
                 Segmented {
@@ -1101,6 +1128,24 @@ fn Page(
                                   onaction: move |_| said.set("Tip shown.".into()),
                                   ondismiss: move |_| tip.set(false),
                                   "One that can be acted on, or put away." }
+                    }
+                }
+                Card { title: "Platform",
+                    // Themes drawn after a platform's own controls, on any.
+                    Segmented {
+                        label: "Platform theme",
+                        options: names[OWN_THEMES..].to_vec(),
+                        selected: theme().checked_sub(OWN_THEMES),
+                        onchange: move |i| theme.clone().set(OWN_THEMES + i),
+                    }
+                    Text { dim: true, "Who draws a context menu:" }
+                    // The system's where it has one the gallery can show: on a
+                    // Mac and an iPhone.
+                    Segmented {
+                        label: "Context menu",
+                        options: vec!["Unit\u{2019}s".into(), "System\u{2019}s".into()],
+                        selected: Some(if presents() == Presents::System { 1 } else { 0 }),
+                        onchange: move |i| presents.clone().set(if i == 1 { Presents::System } else { Presents::Unit }),
                     }
                 }
             }

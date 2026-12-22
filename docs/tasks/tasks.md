@@ -7,6 +7,7 @@ contents:
 - '[Form attributes under Blitz](/docs/tasks/form-attributes-under-blitz.md)'
 - '[Tab stops in closed overlays](/docs/tasks/tab-stops-in-closed-overlays.md)'
 - '[The climb](/docs/tasks/the-climb.md)'
+- '[The system''s menus on a device](/docs/tasks/system-menus-on-a-device.md)'
 ---
 
 # Tasks
