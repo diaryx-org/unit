@@ -8,6 +8,9 @@
 //! goes where the pointer or the choice does, longer as it speeds up and
 //! shorter as it slows. Let go, it settles into the face it came from.
 //!
+//! A row's labels are its own: under it is a copy of them, larger, in the
+//! colour of the chosen one, and theirs are cut away there ([`LensLabel`]).
+//!
 //! It is two elements. The face is behind the control's labels, since at rest
 //! it covers what is under it; the glass is over them, and bends them. Both
 //! are always in the page, unseen at rest: Blitz does not lay out an
@@ -39,6 +42,9 @@ const LONGEST: f64 = 0.05;
 /// How long a finger rests on a control before its lens lifts: one that
 /// sets off sooner may be scrolling the page.
 const REST: Duration = Duration::from_millis(100);
+
+/// How far past its own box a label may be drawn, in CSS pixels.
+const SPILL: f64 = 12.0;
 
 /// How far a press goes along a control before it is a drag.
 pub(crate) const SLOP: f64 = 4.0;
@@ -346,16 +352,58 @@ pub(crate) fn pulled(x: f64, least: f64, most: f64) -> f64 {
 }
 
 impl Drawn {
-    /// Its box, about its middle and the middle of the control's height.
+    /// Its box, about its middle and the middle of the control's height. The
+    /// box laid out is a whole number of pixels, and a transform moves it and
+    /// makes up the rest: Blitz lays out to whole pixels, each edge by
+    /// itself, so a lens placed by `left` and `width` would go in steps and
+    /// tremble as it slowed. An even number, for its middle to be one too.
     fn place(&self) -> String {
+        let whole = |side: f64| ((side / 2.0).round() * 2.0).max(2.0);
+        let (w, h) = (whole(self.w), whole(self.h));
         format!(
-            "left: {:.2}px; top: 50%; width: {:.2}px; height: {:.2}px; margin-top: {:.2}px; border-radius: {:.2}px;",
-            self.x - self.w / 2.0,
-            self.w,
-            self.h,
-            -self.h / 2.0,
+            "width: {w}px; height: {h}px; margin-top: {}px; border-radius: {:.2}px; \
+             transform: translateX({:.3}px) scale({:.5}, {:.5});",
+            -h / 2.0,
             self.radius,
+            self.x - w / 2.0,
+            self.w / w,
+            self.h / h,
         )
+    }
+
+    /// Its outline as an SVG path, in a box `w` by `h` of the control whose
+    /// left edge is at `left` and whose top is `top` down the control's
+    /// height; or, `without`, the rest of that box. `None` where the lens is
+    /// clear of the box.
+    fn outline(&self, (left, w, h): (f64, f64, f64), top: f64, without: bool) -> Option<String> {
+        let (x0, x1) = (self.x - self.w / 2.0 - left, self.x + self.w / 2.0 - left);
+        if x1 <= -SPILL || x0 >= w + SPILL {
+            return None;
+        }
+        let (y0, y1) = ((h - self.h) / 2.0 - top, (h + self.h) / 2.0 - top);
+        let r = self.radius.min(self.w / 2.0).min(self.h / 2.0);
+        // Round one way, and the box the other, so that the lens is a hole
+        // in it by either rule for filling a path. Its corners are curves
+        // that pass for arcs, their handles `k` short of the corner.
+        let k = r * (1.0 - 0.5523);
+        let (l, t, e, b) = (x0 + r, y0 + r, x1 - r, y1 - r);
+        let (lk, tk, ek, bk) = (x0 + k, y0 + k, x1 - k, y1 - k);
+        let round = format!(
+            "M{l:.2} {y0:.2}C{lk:.2} {y0:.2} {x0:.2} {tk:.2} {x0:.2} {t:.2}\
+             V{b:.2}C{x0:.2} {bk:.2} {lk:.2} {y1:.2} {l:.2} {y1:.2}\
+             H{e:.2}C{ek:.2} {y1:.2} {x1:.2} {bk:.2} {x1:.2} {b:.2}\
+             V{t:.2}C{x1:.2} {tk:.2} {ek:.2} {y0:.2} {e:.2} {y0:.2}Z",
+        );
+        Some(if without {
+            format!(
+                "M{0:.2} {0:.2}H{1:.2}V{2:.2}H{0:.2}Z{round}",
+                -SPILL,
+                w + SPILL,
+                h + SPILL
+            )
+        } else {
+            round
+        })
     }
 
     /// Its glass, clearer and stronger the further it has lifted. The bend
@@ -367,21 +415,24 @@ impl Drawn {
             Kind::Choice => (0.15, 0.1, 0.12),
         };
         format!(
-            "--blitz-glass: {:.2}px {:.2}px {:.3} {:.3}; opacity: {:.3}; \
-             box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, {:.3}), \
-             inset 0 {:.2}px {:.2}px rgba(0, 0, 0, {:.3}), 0 1px 5px rgba(0, 0, 0, {:.3});",
+            "--blitz-glass: {:.2}px {:.2}px {:.3} {:.3} {:.2}px 0px {:.3}; opacity: {:.3}; \
+             box-shadow: inset 0 {:.2}px {:.2}px rgba(0, 0, 0, {:.3}), \
+             0 2px 8px rgba(0, 0, 0, {:.3});",
             (bend * short).min(60.0) * up,
             (bevel * short).clamp(1.0, 20.0),
             up,
             parts * up,
+            // What it is about to cover, a line of it, and the hairline that
+            // shows clear glass on a pale page.
+            0.2 * short * up,
+            0.28 * up,
             // In over the first quarter of the lift, under a face still
             // nearly solid.
             (up * 4.0).min(1.0),
-            0.5 * up,
-            3.0 * up,
-            3.0 * up,
+            5.0 * up,
+            4.0 * up,
             0.06 * up,
-            0.14 * up,
+            0.12 * up,
         )
     }
 }
@@ -559,6 +610,42 @@ pub(crate) fn LensGlass(lens: Lens) -> Element {
     }
 }
 
+/// A label of a row of choices, and what the lens shows in its place: `copy`,
+/// up to `grow` larger, inside the lens's outline, and the label itself
+/// everywhere else. `at` is where the label's choice is in the row, once it
+/// has been measured, and `top` how far down that box the label begins.
+///
+/// The box a press lands in is the choice's own and is never cut, as a
+/// browser sends no press to what a clip has cut away.
+#[component]
+pub(crate) fn LensLabel(
+    lens: Lens,
+    at: Option<(f64, f64, f64)>,
+    #[props(default)] top: f64,
+    grow: f64,
+    class: &'static str,
+    copy: Element,
+    children: Element,
+) -> Element {
+    let drawn = lens.lit().then(|| lens.model.read().drawn());
+    let path = |top, without| {
+        let d = drawn?.outline(at?, top, without)?;
+        Some(format!("clip-path: path('{d}');"))
+    };
+    let (cut, kept) = (path(top, true), path(0.0, false));
+    let scale = 1.0 + grow * drawn.map_or(0.0, |d| d.lift);
+    rsx! {
+        span { class, style: cut.unwrap_or_default(), {children} }
+        // Always there, and empty at rest: Blitz does not lay out an
+        // absolutely positioned element that a later frame inserts.
+        span { class: "unit-lens-copy", "aria-hidden": "true", style: kept.clone().unwrap_or_default(),
+            if kept.is_some() {
+                span { class, style: "transform: scale({scale:.4})", {copy} }
+            }
+        }
+    }
+}
+
 /// While `on`, the window's pointer is the control's this is in, wherever it
 /// goes: Blitz, unlike a browser, sends a finger's moves to whatever is under
 /// it. Its events rise to the control as any child's do.
@@ -689,6 +776,11 @@ impl Choosing {
 
     pub fn dragging(&self) -> bool {
         *self.dragging.read()
+    }
+
+    /// Where choice `i` is in the row, as last measured.
+    pub fn place(&self, i: usize) -> Option<(f64, f64, f64)> {
+        self.places.read().as_ref()?.each.get(i).copied()
     }
 
     fn sizes(&self, places: &Places, i: usize) -> Sizes {
@@ -930,6 +1022,39 @@ mod tests {
         }
         assert!(most > 1.03 && least < 0.97, "{least} to {most}");
         assert!(most < 1.25 && least > 0.75, "{least} to {most}");
+    }
+
+    /// What is laid out is whole pixels, and what is drawn is exact.
+    #[test]
+    fn its_box_is_whole_pixels_and_its_place_is_not_rounded() {
+        let mut d = Model::resting(40.3, Sizes::knob(37.4, 24.0)).drawn();
+        d.h = 25.5;
+        let style = d.place();
+        assert!(
+            style.starts_with("width: 38px; height: 26px; margin-top: -13px;"),
+            "{style}"
+        );
+        assert!(
+            style.contains("translateX(21.300px) scale(0.98421, 0.98077)"),
+            "{style}"
+        );
+    }
+
+    #[test]
+    fn its_outline_is_a_hole_in_a_labels_box_and_nothing_away_from_it() {
+        let d = Model::resting(40.0, Sizes::knob(20.0, 20.0)).drawn();
+        let (near, far) = ((25.0, 30.0, 40.0), (100.0, 30.0, 40.0));
+        let kept = d.outline(near, 0.0, false).unwrap();
+        // From 30 to 50 along the row, and 10 to 30 down it.
+        assert!(kept.starts_with("M15.00 10.00C"), "{kept}");
+        assert!(d.outline(near, 0.0, true).unwrap().ends_with(&kept));
+        // The label begins 2 pixels down its box.
+        assert!(
+            d.outline(near, 2.0, false)
+                .unwrap()
+                .starts_with("M15.00 8.00C")
+        );
+        assert_eq!(d.outline(far, 0.0, true), None);
     }
 
     #[test]

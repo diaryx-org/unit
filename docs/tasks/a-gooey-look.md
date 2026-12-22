@@ -106,10 +106,8 @@ CSS transition sent elsewhere part-way loses its speed. `UNIT_SHOT_HOLD`,
 
 What UiUi's has and this does not:
 
-- The rest of the material: a second refraction outside the rim, the colour
-  round it bleeding in, two lights and a ring's shadow. Blitz's glass is one
-  bend and one light.
-- The lens's own copy of the labels, in the accent's colour and larger.
+- Some of the material: a pane's shadow that takes the colour of what is under
+  it, and a face whose lightest and darkest are held apart by the theme.
 - A tab bar's resting pill: unit's tab at rest is its colour alone.
 
 **And a frame clock, 2026-12-21.** A host that knows its window's frames gives
@@ -118,5 +116,16 @@ Blitz's `next_frame` (diaryx-org's fork) runs the step before the frame is
 laid out, so it is drawn in that frame. In the gallery's window at 120 Hz the
 lens stepped every 8 ms (2026-12-21), where the sleep gave 16 at best. An app
 that gives no frames keeps the sleep.
+
+**And more of the material, and the lens's labels, 2026-12-21.** `--blitz-glass`
+takes three more numbers (diaryx-org's Blitz): a rim whose outermost line
+shows what the glass is about to cover, the colour round a pane bleeding into
+it, and a hairline that shows clear glass on a page as pale as its light.
+What is under a pane is frosted more, and its darkest lifted, so that a label
+over a dark cover is read. A place under the lens is a copy of its label in
+the accent, up to 16% larger, and the label itself is cut away there
+(`LensLabel`). And the lens is placed by a transform: Blitz lays out to whole
+pixels, each edge by itself, and a lens placed by `left` and `width` went in
+steps and trembled as it slowed.
 
 None of it has been tried under a finger on a phone.

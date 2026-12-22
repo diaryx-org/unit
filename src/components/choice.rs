@@ -11,7 +11,8 @@ use dioxus::prelude::*;
 
 use crate::icon::{Icon, paths};
 use crate::lens::{
-    DragField, Fit, LensFace, LensGlass, SLOP, Sizes, primary, pulled, use_choosing, use_lens,
+    DragField, Fit, LensFace, LensGlass, LensLabel, SLOP, Sizes, primary, pulled, use_choosing,
+    use_lens,
 };
 use crate::theme::SwitchSize;
 use crate::unit::{Kind, next_id, use_focus, use_unit};
@@ -350,7 +351,8 @@ pub fn Segmented(
                             onchange.call(i);
                         }
                     },
-                    span { class: "unit-segment-face", "{o}" }
+                    LensLabel { lens, at: choosing.place(i), top: 2.0, grow: 0.08, class: "unit-segment-face",
+                        copy: rsx! { "{o}" }, "{o}" }
                 }
             }
             LensGlass { lens }

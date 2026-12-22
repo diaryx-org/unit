@@ -13,7 +13,7 @@ use dioxus::prelude::*;
 use crate::Button;
 use crate::components::button::{Variant, is_press};
 use crate::icon::{Icon, Ink, paths};
-use crate::lens::{DragField, Fit, LensGlass, use_choosing};
+use crate::lens::{DragField, Fit, LensGlass, LensLabel, use_choosing};
 use crate::unit::{Kind, use_focus, use_unit};
 
 /// A bar along the top: a back button at the left, labelled by where it
@@ -163,8 +163,15 @@ pub fn TabBar(
                             onchange.call(i);
                         }
                     },
-                    Icon { d: item.icon, ink: if shown == Some(i) { Ink::Accent } else { Ink::Dim }, size: 24.0 }
-                    span { class: "unit-tabbar-label", "{item.label}" }
+                    // While the lens is up it is what lights a place.
+                    LensLabel { lens, at: choosing.place(i), grow: 0.16, class: "unit-tabbar-face",
+                        copy: rsx! {
+                            Icon { d: item.icon, ink: Ink::Accent, size: 24.0 }
+                            span { class: "unit-tabbar-label unit-tabbar-lit", "{item.label}" }
+                        },
+                        Icon { d: item.icon, ink: if shown == Some(i) && !lens.lit() { Ink::Accent } else { Ink::Dim }, size: 24.0 }
+                        span { class: if lens.lit() { "unit-tabbar-label unit-tabbar-unlit" } else { "unit-tabbar-label" }, "{item.label}" }
+                    }
                 }
             }
             LensGlass { lens }

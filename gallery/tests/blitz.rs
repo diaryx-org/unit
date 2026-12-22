@@ -4704,6 +4704,15 @@ fn lenses(doc: &DioxusDocument) -> Vec<NodeId> {
     lit.into_iter().collect()
 }
 
+/// The middle of a lens as it is drawn: a transform moves it from where it is
+/// laid out, which a node's own box says nothing of.
+fn lens_at(doc: &DioxusDocument, lens: NodeId) -> f64 {
+    let style = attr(doc, lens, "style").unwrap();
+    let moved = style.split("translateX(").nth(1).unwrap();
+    let moved: f64 = moved.split("px").next().unwrap().parse().unwrap();
+    middle(doc, lens).0 + moved
+}
+
 fn has_class(doc: &DioxusDocument, node: NodeId, class: &str) -> bool {
     let inner = doc.inner.borrow();
     let node = inner.get_node(node).unwrap();
@@ -4783,7 +4792,7 @@ fn a_glass_segment_is_carried_to_another() {
     wait(&mut doc, 0.5);
     let lens = lenses(&doc);
     assert_eq!(lens.len(), 1);
-    assert!((middle(&doc, lens[0]).0 - to.0).abs() < 1.0, "over Month");
+    assert!((lens_at(&doc, lens[0]) - to.0).abs() < 1.0, "over Month");
     let_go(&mut doc, mouse, to.0, to.1);
     assert!(has_class(&doc, month, "on") && !has_class(&doc, day, "on"));
     wait(&mut doc, 1.5);
@@ -4827,7 +4836,7 @@ fn a_sliders_and_a_tab_bars_lens_follow_the_finger() {
     wait(&mut doc, 0.6);
     let lens = lenses(&doc);
     assert_eq!(lens.len(), 1);
-    assert!((middle(&doc, lens[0]).0 - from.0 - 40.0).abs() < 3.0);
+    assert!((lens_at(&doc, lens[0]) - from.0 - 40.0).abs() < 3.0);
     let_go(&mut doc, finger, from.0 + 40.0, from.1);
     wait(&mut doc, 1.5);
     assert!(lenses(&doc).is_empty());
@@ -4840,8 +4849,31 @@ fn a_sliders_and_a_tab_bars_lens_follow_the_finger() {
     let (from, to) = (middle(&doc, shelf), middle(&doc, share));
     press_at(&mut doc, finger, from.0, from.1);
     drag_to(&mut doc, finger, from, to);
-    wait(&mut doc, 0.3);
+    for _ in 0..200 {
+        let lens = lenses(&doc);
+        if lens.len() == 1 && (lens_at(&doc, lens[0]) - to.0).abs() < 1.0 {
+            break;
+        }
+        wait(&mut doc, 0.02);
+    }
     assert_eq!(lenses(&doc).len(), 1);
+    // Under it is the place's own label again, in the accent, and the label
+    // that was there cut away; the places it is clear of are left alone.
+    let labels = |doc: &DioxusDocument, item| {
+        let styles = ["unit-tabbar-face", "unit-lens-copy"].map(|class| {
+            let inner = doc.inner.borrow();
+            let child = inner.get_node(item).unwrap().children.iter().copied();
+            let found = child
+                .filter_map(|id| inner.get_node(id)?.element_data())
+                .find(|e| e.attr(blitz_dom::local_name!("class")) == Some(class));
+            let style = found.unwrap().attr(blitz_dom::local_name!("style"));
+            style.is_some_and(|s| s.contains("clip-path"))
+        });
+        let text = doc.inner.borrow().get_node(item).unwrap().text_content();
+        (styles, text)
+    };
+    assert_eq!(labels(&doc, share), ([true, true], "ShareShare".into()));
+    assert_eq!(labels(&doc, shelf), ([false, false], "Shelf".into()));
     let_go(&mut doc, finger, to.0, to.1);
     assert!(has_class(&doc, share, "on"));
     // A tab at rest has no face: the lens clears away as it comes down, and
@@ -4863,6 +4895,7 @@ fn a_sliders_and_a_tab_bars_lens_follow_the_finger() {
         wait(&mut doc, 0.008);
     }
     assert!(lenses(&doc).is_empty());
+    assert_eq!(labels(&doc, share), ([false, false], "Share".into()));
     assert!(last < 0.1, "all but clear as it goes: {last}");
 }
 

@@ -262,11 +262,15 @@ pub const CSS: &str = r#"
 .unit-lens, .unit-lens-face { position: absolute; left: 0; top: 50%; width: 1px; height: 1px;
                               visibility: hidden; pointer-events: none; }
 .unit-lens.lit, .unit-lens-face.lit { visibility: visible; }
+/* What the lens shows of a label, in the place of it. */
+.unit-lens-copy { display: flex; position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; }
+.unit-segment > .unit-lens-copy { padding: 2px 0; }
 .unit-lens-knob { background: #ffffff; box-shadow: var(--unit-raised-shadow); }
 .unit-lens-segment { background: var(--unit-raised); box-shadow: var(--unit-raised-shadow); }
 .unit-switch.lit .unit-switch-knob, .unit-slider-thumb.lit { visibility: hidden; }
 .unit-segmented.lit .unit-segment.on .unit-segment-face,
-.unit-segmented.lit .unit-segment:hover .unit-segment-face { background: transparent; box-shadow: none; }
+.unit-segmented.lit .unit-segment:hover .unit-segment-face,
+.unit-lens-copy .unit-segment-face { background: transparent; box-shadow: none; }
 /* Until a drag begins the page may still scroll under the finger. */
 .unit-switch, .unit-segmented { touch-action: pan-y; }
 .unit-drag-field { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 1000;
@@ -507,10 +511,13 @@ pub const CSS: &str = r#"
                     --blitz-glass: var(--unit-float-lens); }
 .unit-tabbar-tabs { display: flex; position: relative; flex: 1; min-width: 0; touch-action: none; }
 .unit-tabbar-trailing { display: flex; position: relative; align-items: center; flex: none; padding: 0 12px; }
-.unit-tabbar-item { display: flex; position: relative; flex-direction: column; align-items: center; justify-content: center;
-                    flex: 1 1 0; gap: 2px; min-height: 49px; color: var(--unit-dim); }
+.unit-tabbar-item { display: flex; position: relative; flex: 1 1 0; min-height: 49px; color: var(--unit-dim); }
+.unit-tabbar-face { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: center; justify-content: center;
+                    gap: 2px; }
 .unit-tabbar-item.on { color: var(--unit-accent); }
 .unit-tabbar-label { font-size: 10px; }
+.unit-tabbar-lit { color: var(--unit-accent); }
+.unit-tabbar-unlit { color: var(--unit-dim); }
 .unit-tree { display: flex; flex-direction: column; }
 .unit-tree-row { display: flex; align-items: center; gap: 6px; min-height: var(--unit-control-height);
                  padding-right: 8px; border-radius: var(--unit-radius); white-space: nowrap; }
