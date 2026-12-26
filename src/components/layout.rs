@@ -89,9 +89,10 @@ pub fn Card(title: Option<String>, #[props(default)] class: String, children: El
 /// what scrolls under it. The page shows through, frosted by the theme's
 /// [`glass_filter`](crate::Shape::glass_filter) and tinted by its
 /// [`glass`](crate::Palette::glass), so what is on the pane stays legible;
-/// on Blitz the pane's rim bends the page as a bevel of glass would
+/// on Blitz it is iOS 26's glass, its rim bending the page as a bevel would
 /// ([`glass_lens`](crate::Shape::glass_lens)). A `pill` is round at its
-/// ends. One that `lights` is lit, and swells a little, while a finger or
+/// ends. A `clear` one hardly frosts what is under it: for a button over a
+/// picture, and not for words over words. One that `lights` is lit, and swells a little, while a finger or
 /// the pointer's button is down on it: a pane that is one button. In a
 /// theme with no glass, and in a terminal, it is a surface.
 ///
@@ -102,15 +103,17 @@ pub fn Card(title: Option<String>, #[props(default)] class: String, children: El
 pub fn Glass(
     #[props(default)] pill: bool,
     #[props(default)] lights: bool,
+    #[props(default)] clear: bool,
     #[props(default)] class: String,
     #[props(default)] style: String,
     children: Element,
 ) -> Element {
     let pane = use_pane(pill);
+    let clear = if clear { " unit-glass-clear" } else { "" };
     let pill = if pill { " unit-glass-pill" } else { "" };
     let lights = if lights { " unit-glass-lights" } else { "" };
     rsx! {
-        div { class: "unit-glass{pill}{lights} {class}", style: "{style}",
+        div { class: "unit-glass{pill}{clear}{lights} {class}", style: "{style}",
             onmounted: move |e: MountedEvent| pane.mounted(e.data()),
             {children}
         }

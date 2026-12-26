@@ -789,9 +789,6 @@ fn MenuLevel(
                     }
                 }
             }
-            // The level's edge, where it is one of a body of glass, which
-            // draws no pane's own.
-            div { class: "unit-menu-edge", "aria-hidden": "true" }
         }
         div { class: "unit-menu-control", style: control, "aria-hidden": "true" }
         }

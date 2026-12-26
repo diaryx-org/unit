@@ -431,7 +431,7 @@ fn a_dialog_opens_centred_and_its_buttons_answer() {
     let dialog = doc
         .inner
         .borrow()
-        .query_selector(".unit-dialog")
+        .query_selector(".unit-dialog-place .unit-dialog")
         .unwrap()
         .unwrap();
     assert!(displayed(&doc, dialog));
@@ -444,7 +444,7 @@ fn a_dialog_opens_centred_and_its_buttons_answer() {
         (dy + dh / 2.0 - 400.0).abs() < 2.0,
         "and down, as a modal is: {dy} + {dh}/2"
     );
-    let delete = find(&doc, ".unit-dialog button", "Delete");
+    let delete = find(&doc, ".unit-dialog-place button", "Delete");
     tap(&mut doc, delete);
     assert_eq!(said(&doc), "The alert answered Ok(\"\").");
     assert!(!displayed(&doc, place));
@@ -515,7 +515,7 @@ fn a_dialog_fits_a_phone() {
     let dialog = doc
         .inner
         .borrow()
-        .query_selector(".unit-dialog")
+        .query_selector(".unit-dialog-place .unit-dialog")
         .unwrap()
         .unwrap();
     let (dx, _, dw, _) = rect(&doc, dialog);

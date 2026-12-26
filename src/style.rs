@@ -118,6 +118,27 @@ pub const CSS: &str = r#"
 .unit-dialog-message { margin-bottom: 10px; }
 .unit-dialog .unit-input { margin: 4px 0 14px; }
 .unit-dialog-buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+/* An alert's buttons are one over another where there are more than two, or
+   where their words do not fit side by side. */
+.unit-alert { width: 320px; }
+.unit-alert .unit-dialog-buttons { flex-wrap: wrap; }
+.unit-alert .unit-dialog-buttons.unit-stacked { flex-direction: column; align-items: stretch; }
+.unit-dialog-message.unit-alone { color: inherit; }
+/* Of glass and under a finger, a dialog is iOS 26's alert: its words start at
+   the left, and its buttons are capsules that share the width. */
+.unit-root[data-glass][data-density="touch"] .unit-dialog { box-sizing: border-box; width: 320px; border-radius: 34px;
+    padding: 22px calc(16px - var(--unit-float-edge)) calc(16px - var(--unit-float-edge)); }
+.unit-root[data-glass][data-density="touch"] .unit-dialog .unit-dialog-title { margin: 0 14px 6px; font-size: 17px; line-height: 22px; font-weight: 600; }
+.unit-root[data-glass][data-density="touch"] .unit-dialog .unit-dialog-message { margin: 0 14px; font-size: 15px; line-height: 20px; color: var(--unit-dim); }
+.unit-root[data-glass][data-density="touch"] .unit-dialog .unit-dialog-message.unit-alone { font-size: 17px; line-height: 22px; color: var(--unit-text); }
+.unit-root[data-glass][data-density="touch"] .unit-dialog .unit-input { margin: 14px 0 0; width: 100%; box-sizing: border-box; }
+.unit-root[data-glass][data-density="touch"] .unit-dialog .unit-dialog-buttons { justify-content: flex-start; gap: 8px; margin-top: 20px; }
+.unit-root[data-glass][data-density="touch"] .unit-dialog .unit-button { flex: 1 0 40%; box-sizing: border-box; height: 48px; padding: 0 12px;
+    border-radius: 24px; font-size: 17px; font-weight: 500; white-space: nowrap; }
+.unit-root[data-glass][data-density="touch"] .unit-dialog .unit-button:not(.unit-primary) { background: var(--unit-glass-fill); }
+.unit-root[data-glass][data-density="touch"] .unit-dialog .unit-stacked > .unit-button { flex: none; }
+.unit-root[data-glass][data-density="touch"] .unit-dialog .unit-button.unit-primary { font-weight: 600; }
+.unit-root[data-glass][data-density="touch"] .unit-dialog .unit-button.unit-danger { color: color-mix(in srgb, var(--unit-danger) 88%, var(--unit-text)); }
 .unit-root[data-density="cell"] .unit-dialog { padding: 23px 20px; box-shadow: none; }
 .unit-root[data-density="cell"] .unit-dialog-title { margin-bottom: 0; }
 .unit-root[data-density="cell"] .unit-dialog-message { margin: 24px 0 0; }
@@ -518,6 +539,19 @@ pub const CSS: &str = r#"
 .unit-tabbar-label { font-size: 10px; }
 .unit-tabbar-lit { color: var(--unit-accent); }
 .unit-tabbar-unlit { color: var(--unit-dim); }
+/* Of glass it is iOS 26's: 62 pixels high and as long as its places need, 86
+   to each, in the middle of what it is in. */
+.unit-root[data-glass] .unit-tabbar-item { min-height: 62px; }
+.unit-root[data-glass] .unit-tabbar-tabs { padding: 0 4px; }
+.unit-root[data-glass] .unit-tabbar-item:not(.on), .unit-root[data-glass] .unit-tabbar-left,
+.unit-root[data-glass] .unit-tabbar-unlit { color: var(--unit-text); }
+.unit-root[data-glass] .unit-tabbar-label { font-weight: 500; }
+.unit-root[data-glass] .unit-tabbar-item.on .unit-tabbar-label { font-weight: 600; }
+.unit-root[data-glass] .unit-tabbar-hugs { width: calc(16px + 86px * var(--unit-tabs)); max-width: calc(100% - 2 * var(--unit-bar-inset));
+                                           box-sizing: border-box; margin-left: auto; margin-right: auto; }
+/* Unless it is a window's own, edge to edge. */
+.unit-root[data-glass] .unit-frame-flat .unit-tabbar-item { min-height: 49px; }
+.unit-root[data-glass] .unit-frame-flat .unit-tabbar-hugs { width: auto; max-width: none; margin: 0; }
 .unit-tree { display: flex; flex-direction: column; }
 .unit-tree-row { display: flex; align-items: center; gap: 6px; min-height: var(--unit-control-height);
                  padding-right: 8px; border-radius: var(--unit-radius); white-space: nowrap; }
@@ -629,10 +663,13 @@ pub const CSS: &str = r#"
               -webkit-backdrop-filter: var(--unit-glass-filter); backdrop-filter: var(--unit-glass-filter);
               --blitz-glass: var(--unit-glass-lens); }
 .unit-glass-pill { border-radius: var(--unit-pill); }
+.unit-glass-clear { background: var(--unit-glass-clear);
+                    -webkit-backdrop-filter: var(--unit-glass-clear-filter); backdrop-filter: var(--unit-glass-clear-filter);
+                    --blitz-glass: var(--unit-glass-clear-lens); }
 /* A pane that is pressed lights, and swells a little, while it is held. */
 .unit-glass-lights { transition: background-color var(--unit-motion-quick) var(--unit-ease),
                                  transform var(--unit-motion-quick) var(--unit-ease); }
-.unit-glass-lights:active { background: var(--unit-glass-lit); transform: scale(1.12); }
+.unit-glass-lights:active { background: var(--unit-glass-lit); --blitz-glass: var(--unit-glass-lens-lit); transform: scale(1.12); }
 /* Panes that flow into one another where they near: Blitz draws a group's
    panes as one body of glass (--blitz-glass-group), a browser each as it is. */
 .unit-glass-group { position: relative; --blitz-glass-group: var(--unit-glass-meld); }
@@ -818,19 +855,12 @@ pub const CSS: &str = r#"
 /* Each level is in a box of its own the size of the overlay, which where
    menus pour is a group of glass (as .unit-glass-group): the level, and
    while it pours the shape of the control it opened out of, are one body,
-   joined by a neck where they near. The body draws no pane's own edge, so
-   the level's is drawn in it. */
+   joined by a neck where they near. The body lights its own rim; a browser,
+   which draws no body, has the level's edge as a shadow inside it. */
 .unit-menu-body { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; }
 .unit-menu-body.unit-pours { --blitz-glass-group: var(--unit-glass-meld); }
-.unit-menu-edge { display: none; }
-.unit-menu.unit-pours { border-color: transparent; }
-.unit-menu.unit-pours > .unit-menu-edge { display: block; position: absolute; left: 0; top: 0; right: 0; bottom: 0;
-                                          border: var(--unit-float-edge) solid var(--unit-float-line);
-                                          border-radius: inherit; pointer-events: none;
-                                          animation: unit-pour-rows var(--unit-motion-enter) linear; }
-/* The edge comes with the rows and goes with them: the drop has none. */
-.unit-menu.unit-pours.unit-leaving > .unit-menu-edge {
-    opacity: 0; animation: unit-pour-rows-in var(--unit-motion-exit) linear; }
+.unit-menu.unit-pours { border-color: transparent;
+                        box-shadow: var(--unit-float-shadow), inset 0 0 0 var(--unit-float-edge) var(--unit-float-line); }
 /* The control's shape: glass with no tint, on the control itself, there
    while the level leaves it and drawn away into its middle once it has; and
    back, for the level to return to. */

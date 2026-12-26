@@ -406,26 +406,20 @@ impl Drawn {
         })
     }
 
-    /// Its glass, clearer and stronger the further it has lifted. The bend
-    /// and the bevel go with its height; only the large one parts colours.
+    /// Its glass, clearer and stronger the further it has lifted: one of the
+    /// materials Blitz draws, whose bend, bevel and light go with its height
+    /// and its lift, and only the large one parting colours; and the shadows
+    /// a browser draws in place of that.
     fn glass(&self) -> String {
-        let (short, up) = (self.w.min(self.h), self.lift);
-        let (bend, bevel, parts) = match self.kind {
-            Kind::Knob => (0.3, 0.18, 0.0),
-            Kind::Choice => (0.15, 0.1, 0.12),
+        let up = self.lift;
+        let material = match self.kind {
+            Kind::Knob => "slider",
+            Kind::Choice => "control",
         };
         format!(
-            "--blitz-glass: {:.2}px {:.2}px {:.3} {:.3} {:.2}px 0px {:.3}; opacity: {:.3}; \
+            "--blitz-glass: {material} var(--unit-glass-scheme) {up:.3}; opacity: {:.3}; \
              box-shadow: inset 0 {:.2}px {:.2}px rgba(0, 0, 0, {:.3}), \
              0 2px 8px rgba(0, 0, 0, {:.3});",
-            (bend * short).min(60.0) * up,
-            (bevel * short).clamp(1.0, 20.0),
-            up,
-            parts * up,
-            // What it is about to cover, a line of it, and the hairline that
-            // shows clear glass on a pale page.
-            0.2 * short * up,
-            0.28 * up,
             // In over the first quarter of the lift, under a face still
             // nearly solid.
             (up * 4.0).min(1.0),

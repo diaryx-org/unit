@@ -82,7 +82,7 @@ sits in one. Blitz draws the two as one body, so the menu leaves the button
 by a neck and comes back to it by one; the shape is drawn away into its
 middle as the menu parts from it (`unit-pour-part`), is not there while the
 menu rests, and returns for the pour home (`unit-pour-join`). A body of glass
-draws no pane's edge, so the level's is an element in it (`unit-menu-edge`).
+lights its own rim, and a browser has the level's edge as an inset shadow.
 A menu out of a point or a row has no such shape. At rest the menu stands
 `MENU_GAP` clear of the control, or of the pane or bar the control sits in,
 so two panes of glass do not touch.
@@ -127,5 +127,15 @@ the accent, up to 16% larger, and the label itself is cut away there
 (`LensLabel`). And the lens is placed by a transform: Blitz lays out to whole
 pixels, each edge by itself, and a lens placed by `left` and `width` went in
 steps and trembled as it slowed.
+
+**And UiUi's material, 2026-12-26.** `Shape::glass_lens` names one of the
+materials Blitz draws (`regular`, by day or by night), and a lens is `control`
+or `slider` at its lift: UiUi's own recipes, with the shadow that takes the
+colour under it and the face held apart by the theme that this lacked. `Glass`
+has a `clear` one. A tab bar of glass is UiUi's 62 high and 86 to a place, a
+dialog under a finger its alert, and `Alert` one with as many buttons as it
+has answers. The gallery's kit (`UNIT_PAGE=kit`, `gallery/src/kit.rs`) is the
+page to compare by. What still differs: the blur has one strength mixed with
+the sharp page, where UiUi's has several; and a browser draws CSS's frost alone.
 
 None of it has been tried under a finger on a phone.

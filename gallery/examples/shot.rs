@@ -20,8 +20,8 @@
 //! `UNIT_SHOT_FINGER` makes the presses a finger's. `UNIT_SHOT_WHEEL` names an
 //! element and how far the wheel turns over it after the presses
 //! (`.unit-menu:200`: an open menu scrolled down 200). `UNIT_GLASS` draws the
-//! theme with its floats and bars of glass, and `UNIT_SHOT_SIZE=402x874` is a
-//! phone.
+//! theme with its floats and bars of glass, `UNIT_SHOT_SIZE=402x874` is a
+//! phone, and `UNIT_PAGE=kit/tab-bar` one of the kit's pages.
 
 use std::sync::Arc;
 use std::task::{Context, Waker};

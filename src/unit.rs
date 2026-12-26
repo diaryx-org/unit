@@ -710,6 +710,9 @@ pub fn UnitRoot(
             "data-appearance": appearance.attr(),
             "data-density": density.attr(),
             "data-motion": motion.attr(),
+            // Whether what floats is glass, for what glass is laid out
+            // otherwise for: a tab bar, an alert.
+            "data-glass": (theme.shape.floats_glass() && density != Density::Cell).then_some("true"),
             // A browser sends keys to the focused element, and to the body
             // with none: a press inside the page focuses the root, so its
             // keys reach it here. Blitz focuses nothing on a press but a

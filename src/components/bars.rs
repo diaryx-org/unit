@@ -117,16 +117,30 @@ pub fn TabBar(
         true
     });
     let choosing = use_choosing(Fit {
-        inset: (8.0, 6.0),
+        // Past its place's sides by 4 each, over its neighbours', and short of
+        // the bar's edges by as much.
+        inset: (-8.0, 8.0),
         radius: f64::INFINITY,
         by: (20.0, 18.0),
         anywhere: true,
     });
     let lens = choosing.lens;
     let shown = choosing.shown(Some(selected));
+    // On glass the places not chosen are in the text's colour, as legible as
+    // the page lets them be, and a bar is no longer than its places need.
+    let unlit = if crate::unit::use_unit().theme.peek().shape.floats_glass() {
+        Ink::Text
+    } else {
+        Ink::Dim
+    };
+    let hugs = if trailing.is_none() {
+        " unit-tabbar-hugs"
+    } else {
+        ""
+    };
     rsx! {
-        div { class: "unit-tabbar {class}",
-            style: "--unit-safe-bottom: {safe.bottom}px; padding-left: {safe.left}px; padding-right: {safe.right}px",
+        div { class: "unit-tabbar{hugs} {class}",
+            style: "--unit-tabs: {n}; --unit-safe-bottom: {safe.bottom}px; padding-left: {safe.left}px; padding-right: {safe.right}px",
           // The bar's pane is beside its tabs and not round them: glass over
           // glass sees what is in the same layer, and the lens is to see the
           // page through the bar.
@@ -150,7 +164,12 @@ pub fn TabBar(
             // one that came in as the lens went would vanish with it.
             for (i, item) in items.into_iter().enumerate() {
                 div { key: "{i}",
-                    class: if shown == Some(i) { "unit-tabbar-item on" } else { "unit-tabbar-item" },
+                    class: match shown == Some(i) {
+                        // The lens has the colour while it is up.
+                        true if lens.lit() => "unit-tabbar-item on unit-tabbar-left",
+                        true => "unit-tabbar-item on",
+                        false => "unit-tabbar-item",
+                    },
                     role: "tab",
                     "aria-selected": if i == selected { "true" } else { "false" },
                     "aria-label": "{item.label}",
@@ -167,7 +186,7 @@ pub fn TabBar(
                             Icon { d: item.icon, ink: Ink::Accent, size: 24.0 }
                             span { class: "unit-tabbar-label unit-tabbar-lit", "{item.label}" }
                         },
-                        Icon { d: item.icon, ink: if shown == Some(i) && !lens.lit() { Ink::Accent } else { Ink::Dim }, size: 24.0 }
+                        Icon { d: item.icon, ink: if shown == Some(i) && !lens.lit() { Ink::Accent } else { unlit }, size: 24.0 }
                         span { class: if lens.lit() { "unit-tabbar-label unit-tabbar-unlit" } else { "unit-tabbar-label" }, "{item.label}" }
                     }
                 }

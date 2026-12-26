@@ -97,7 +97,7 @@ pub use components::layout::{
 };
 pub use components::list::{Accessory, Row, Section};
 pub use components::menus::{Chips, Choice, ContextMenu, MENU_GAP, MenuButton, Select, left_top};
-pub use components::modal::{Modal, Placement};
+pub use components::modal::{ActionStyle, Alert, AlertAction, Modal, Placement};
 pub use components::navigation::{Breadcrumbs, Disclosure, ListBox, Tabs};
 pub use components::scrollbar::ScrollBar;
 pub use components::slider::Slider;
@@ -125,17 +125,17 @@ pub use zoom::Spot;
 /// Everything a page uses, at once.
 pub mod prelude {
     pub use crate::{
-        Accent, Accessory, ActionSheet, Align, Answer, Appearance, Axis, Badge, BarItem,
-        Breadcrumbs, Button, Callout, Card, Checkbox, Chips, Choice, CodeField, Column,
-        ContextMenu, Density, Dialog, Disclosure, Divider, Dock, DockButton, DockItem, EmptyState,
-        Entry, Field, FileButton, Frame, Glass, GlassGroup, Heading, Icon, Ink, InputKind, Item,
-        Keys, ListBox, LongPress, Look, MenuButton, Modal, MotionSetting, NavBar, Orientation,
-        Photo, PhotoViewer, Pick, Placement, Presents, Pressable, Progress, RadioGroup, Row,
-        ScrollBar, SearchField, Section, Segmented, Select, Selection, SheetAction, Sidebar,
-        SidebarButton, Slider, Sort, Spacer, Spot, Stack, Stepper, Swatch, SwatchAction, Swatches,
-        Switch, TabBar, Table, TableRow, Tabs, Text, TextArea, TextField, Theme, Tile, TileGrid,
-        Toast, ToggleButton, Tone, ToolGap, Toolbar, Tree, TreeRow, Unit, UnitRoot, Variant,
-        use_room, use_unit,
+        Accent, Accessory, ActionSheet, ActionStyle, Alert, AlertAction, Align, Answer, Appearance,
+        Axis, Badge, BarItem, Breadcrumbs, Button, Callout, Card, Checkbox, Chips, Choice,
+        CodeField, Column, ContextMenu, Density, Dialog, Disclosure, Divider, Dock, DockButton,
+        DockItem, EmptyState, Entry, Field, FileButton, Frame, Glass, GlassGroup, Heading, Icon,
+        Ink, InputKind, Item, Keys, ListBox, LongPress, Look, MenuButton, Modal, MotionSetting,
+        NavBar, Orientation, Photo, PhotoViewer, Pick, Placement, Presents, Pressable, Progress,
+        RadioGroup, Row, ScrollBar, SearchField, Section, Segmented, Select, Selection,
+        SheetAction, Sidebar, SidebarButton, Slider, Sort, Spacer, Spot, Stack, Stepper, Swatch,
+        SwatchAction, Swatches, Switch, TabBar, Table, TableRow, Tabs, Text, TextArea, TextField,
+        Theme, Tile, TileGrid, Toast, ToggleButton, Tone, ToolGap, Toolbar, Tree, TreeRow, Unit,
+        UnitRoot, Variant, use_room, use_unit,
     };
 }
 

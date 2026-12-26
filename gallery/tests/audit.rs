@@ -372,6 +372,16 @@ impl Colour {
 
     /// A colour as `resolved_style_value` writes it.
     fn parse(value: &str) -> Option<Colour> {
+        // A mixed colour (`color-mix`), whose parts are of 1 already.
+        if let Some(inside) = value.strip_prefix("color(srgb ") {
+            let mut parts = inside
+                .trim_end_matches(')')
+                .split_whitespace()
+                .filter(|p| *p != "/")
+                .map(|p| p.parse::<f64>().ok());
+            let (r, g, b) = (parts.next()??, parts.next()??, parts.next()??);
+            return Some(Colour(r, g, b, parts.next().unwrap_or(Some(1.0))?));
+        }
         if value == "transparent" {
             return Some(Colour(0.0, 0.0, 0.0, 0.0));
         }

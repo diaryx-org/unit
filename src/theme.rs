@@ -586,11 +586,17 @@ pub struct Shape {
     /// under it, as CSS's `backdrop-filter`: a blur that frosts it and a
     /// little more colour. `none` for a theme with no glass.
     pub glass_filter: &'static str,
-    /// How a pane of glass bends the page at its rim, where the renderer
-    /// draws that (Blitz on vello-gpu, by `--blitz-glass`): how far the
-    /// rim displaces what is under it, how wide its bevel is, how bright
-    /// the light on it and how far its colours part. `none` for none. A
-    /// browser draws the filter alone.
+    /// What a pane of glass is made of where the renderer draws glass
+    /// itself (Blitz on vello-gpu, by `--blitz-glass`): one of its
+    /// materials, `regular` or `clear`, iOS 26's as
+    /// [UiUi](https://github.com/ktiays/UiUi) records them, and by day or
+    /// by night as `var(--unit-glass-scheme)` says. The material is the
+    /// whole of the pane there: its frost, tint, shadow and the light at
+    /// its rim, in place of the face, the edge and the shadow the theme
+    /// gives it, which are what a browser draws. Or, over those, only a
+    /// bend at the rim: how far it displaces what is under it, how wide its
+    /// bevel is, how bright the light on it and how far its colours part.
+    /// `none` for neither.
     pub glass_lens: &'static str,
     /// How near two panes of one [`GlassGroup`](crate::GlassGroup) flow
     /// into each other, where the renderer draws that (Blitz, by
@@ -642,8 +648,8 @@ impl Shape {
         menu_inset: 5.0,
         focus_ring: 2.0,
         heading_weight: 700,
-        glass_filter: "blur(6px) contrast(0.75) brightness(1.15) saturate(1.6)",
-        glass_lens: "16px 9px 1 0.06 8px 16px 0.18",
+        glass_filter: "blur(16px) contrast(0.75) brightness(1.15) saturate(1.6)",
+        glass_lens: "regular var(--unit-glass-scheme)",
         glass_meld: "8px",
         float: "var(--unit-surface)",
         float_line: "var(--unit-border)",
@@ -673,8 +679,8 @@ impl Shape {
         menu_inset: 6.0,
         focus_ring: 3.0,
         heading_weight: 600,
-        glass_filter: "blur(7px) contrast(0.75) brightness(1.15) saturate(1.7)",
-        glass_lens: "18px 10px 1 0.06 8px 18px 0.18",
+        glass_filter: "blur(16px) contrast(0.75) brightness(1.15) saturate(1.7)",
+        glass_lens: "regular var(--unit-glass-scheme)",
         glass_meld: "10px",
         float: "var(--unit-surface)",
         float_line: "var(--unit-border)",
@@ -728,7 +734,7 @@ impl Shape {
         Shape {
             float: "var(--unit-glass-thick)",
             float_line: "var(--unit-glass-edge)",
-            float_filter: "blur(8px) saturate(1.5)",
+            float_filter: "blur(16px) saturate(1.5)",
             float_lens: "var(--unit-glass-lens)",
             bar: "var(--unit-glass)",
             bar_filter: "var(--unit-glass-filter)",
@@ -747,7 +753,13 @@ impl Shape {
         self.float_filter != "none" && self.glass_filter != "none"
     }
 
-    fn entries(&self) -> [(&'static str, String); 27] {
+    fn entries(&self) -> [(&'static str, String); 31] {
+        // Clear glass, for a pane over a picture: the theme's own, with the
+        // least frost there is. A theme with no glass has none of either.
+        let clear = |clear: &str, own: &str| {
+            let glass = self.glass_filter != "none";
+            if glass { clear } else { own }.to_string()
+        };
         let px = |v: f64| format!("{v}px");
         [
             ("edge", px(self.edge)),
@@ -764,7 +776,32 @@ impl Shape {
             ("heading-weight", self.heading_weight.to_string()),
             ("glass-filter", self.glass_filter.to_string()),
             ("glass-lens", self.glass_lens.to_string()),
+            // A pane lit is a material tinted all the way; glass that only
+            // bends has its lit face for that.
+            (
+                "glass-lens-lit",
+                if ["regular", "clear"]
+                    .iter()
+                    .any(|m| self.glass_lens.starts_with(m))
+                {
+                    format!("{} 1", self.glass_lens)
+                } else {
+                    self.glass_lens.to_string()
+                },
+            ),
             ("glass-meld", self.glass_meld.to_string()),
+            (
+                "glass-clear",
+                clear("rgba(255, 255, 255, 0.12)", "var(--unit-glass)"),
+            ),
+            (
+                "glass-clear-filter",
+                clear("blur(2px) saturate(1.1)", self.glass_filter),
+            ),
+            (
+                "glass-clear-lens",
+                self.glass_lens.replacen("regular", "clear", 1),
+            ),
             ("float", self.float.to_string()),
             ("float-line", self.float_line.to_string()),
             ("float-filter", self.float_filter.to_string()),
@@ -1185,10 +1222,15 @@ impl Theme {
     /// sizes unless the root asks for touch.
     pub fn css(&self) -> String {
         let mut s = String::new();
-        let palette = |s: &mut String, p: &Palette| {
+        // The palette, and which it is for glass that Blitz draws.
+        let palette = |s: &mut String, p: &Palette, scheme: &str| {
             for (name, value) in p.entries() {
                 let _ = writeln!(s, "  --unit-{name}: {value};");
             }
+            let _ = writeln!(s, "  --unit-glass-scheme: {scheme};");
+            // The grey a button on glass is filled with: iOS's.
+            let fill = if scheme == "dark" { 0.24 } else { 0.12 };
+            let _ = writeln!(s, "  --unit-glass-fill: rgba(118, 118, 128, {fill});");
         };
         let metrics = |s: &mut String, m: &Metrics| {
             for (name, value) in m.entries() {
@@ -1201,6 +1243,8 @@ impl Theme {
         // The safe area over a navigation bar and under a tab bar: none, until
         // a bar names its own.
         s.push_str("  --unit-safe-top: 0px;\n  --unit-safe-bottom: 0px;\n");
+        // How many places a tab bar has, which each says for itself.
+        s.push_str("  --unit-tabs: 1;\n");
         // Where a menu that pours starts from: nowhere but its own place,
         // until a level names the box it opened out of (`layer.rs`).
         s.push_str("  --unit-pour-x: 0px;\n  --unit-pour-y: 0px;\n");
@@ -1212,16 +1256,16 @@ impl Theme {
         for (name, value) in self.motion.entries() {
             let _ = writeln!(s, "  --unit-{name}: {value};");
         }
-        palette(&mut s, &self.light);
+        palette(&mut s, &self.light, "light");
         metrics(&mut s, &self.regular);
         s.push_str("}\n");
         s.push_str(
             "@media (prefers-color-scheme: dark) {\n.unit-root[data-appearance=\"system\"] {\n",
         );
-        palette(&mut s, &self.dark);
+        palette(&mut s, &self.dark, "dark");
         s.push_str("}\n}\n");
         s.push_str(".unit-root[data-appearance=\"dark\"] {\n");
-        palette(&mut s, &self.dark);
+        palette(&mut s, &self.dark, "dark");
         s.push_str("}\n");
         s.push_str(".unit-root[data-density=\"touch\"] {\n");
         metrics(&mut s, &self.touch);
@@ -1237,7 +1281,9 @@ impl Theme {
         s.push_str("  --unit-glass: var(--unit-surface);\n");
         s.push_str("  --unit-glass-edge: var(--unit-border);\n");
         s.push_str("  --unit-glass-lit: var(--unit-control-hover);\n");
-        s.push_str("  --unit-glass-filter: none;\n  --unit-glass-lens: none;\n");
+        s.push_str("  --unit-glass-filter: none;\n  --unit-glass-lens: none;\n  --unit-glass-lens-lit: none;\n");
+        s.push_str("  --unit-glass-clear: var(--unit-surface);\n");
+        s.push_str("  --unit-glass-clear-filter: none;\n  --unit-glass-clear-lens: none;\n");
         s.push_str("  --unit-glass-meld: none;\n");
         // And a bar runs edge to edge, ruled off.
         s.push_str("  --unit-bar-inset: 0px;\n  --unit-bar-edge: 1px;\n  --unit-bar-fills: 1;\n");

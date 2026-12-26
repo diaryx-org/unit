@@ -7,6 +7,7 @@ use unit::icon::paths;
 use unit::prelude::*;
 
 pub mod framed;
+pub mod kit;
 
 /// Ids of the menus' items.
 const CUT: usize = 1;
@@ -22,9 +23,75 @@ const TRASH: usize = 22;
 const COPY_FILE: usize = 23;
 const SHARE_FILE: usize = 24;
 
+/// Which page the gallery starts on: the environment's UNIT_PAGE (`kit`,
+/// `kit/alert`: see [`kit`]), or a web page's `?page=kit`; every component
+/// otherwise.
+fn chosen_page() -> String {
+    #[cfg(not(target_arch = "wasm32"))]
+    return std::env::var("UNIT_PAGE").unwrap_or_default();
+    #[cfg(target_arch = "wasm32")]
+    return web_query("page");
+}
+
+/// Whether the kit is shown in place of every component, for a button on
+/// either page to go to the other.
+#[derive(Clone, Copy)]
+struct InKit(Signal<bool>);
+
 /// The page, at the appearance and density the page itself chooses.
 #[allow(non_snake_case)]
 pub fn Gallery() -> Element {
+    let page = use_hook(chosen_page);
+    let mut kit = use_context_provider(|| InKit(Signal::new(page.starts_with("kit")))).0;
+    if kit() {
+        return rsx! {
+            KitShown { page, accent: Accent::System, onleave: move |_| kit.set(false) }
+        };
+    }
+    rsx! { Everything {} }
+}
+
+/// The kit ([`kit::Kit`]) in the look it is made in, an iPhone's, under a
+/// finger, whatever the machine.
+#[component]
+fn KitShown(
+    page: String,
+    accent: Accent,
+    #[props(default)] still: bool,
+    size: Option<(f64, f64)>,
+    onleave: Option<EventHandler<()>>,
+) -> Element {
+    let appearance = chosen().0;
+    // One the page can turn, so one of the two: the system's is read as
+    // light, as nothing here can see it.
+    let mut dark = use_signal(|| appearance == Appearance::Dark);
+    let appearance = if dark() {
+        Appearance::Dark
+    } else {
+        Appearance::Light
+    };
+    let mut theme = Theme::ios();
+    // iOS's own blue, which unit's is a darker one of for its words' sake.
+    if accent == Accent::System {
+        theme.light.accent = "#0088ff";
+    }
+    page_colours(&theme, appearance);
+    let motion = if still {
+        MotionSetting::Reduced
+    } else {
+        chosen_motion()
+    };
+    rsx! {
+        UnitRoot { appearance, density: Density::Touch, accent: Accent::Theme, theme, motion,
+            presents: Presents::Unit,
+            Sized { size }
+            kit::Kit { first: kit::Demo::named(&page), dark: dark(), ondark: move |d| dark.set(d), onleave }
+        }
+    }
+}
+
+#[component]
+fn Everything() -> Element {
     let (appearance, density) = chosen();
     let appearance = use_signal(|| appearance);
     let density = use_signal(|| density);
@@ -136,6 +203,12 @@ pub fn GallerySized(width: f64, height: f64, #[props(default)] moving: bool) -> 
         }
     });
     let presents = use_signal(chosen_presents);
+    let page = use_hook(chosen_page);
+    if page.starts_with("kit") {
+        return rsx! {
+            KitShown { page, accent: Accent::System, still: !moving, size: (width, height) }
+        };
+    }
     rsx! {
         Shown { appearance, density, theme, motion, presents, accent: Accent::Theme, size: (width, height) }
     }
@@ -185,10 +258,24 @@ fn Shown(
     } else {
         shown
     };
-    // In a browser's canvas, the page behind the canvas takes the gallery's
-    // background, by day and by night, and the appearance it is shown in: a
-    // phone's browser draws its own bars in the page's color
-    // (gallery/blitz/index.html).
+    page_colours(&shown, appearance());
+    rsx! {
+        UnitRoot { appearance: appearance(), density: density(), accent, theme: shown, motion: motion(), presents: presents(), class: "gallery",
+            style { {GALLERY_CSS} }
+            Sized { size }
+            Page { appearance, density, theme, motion, presents }
+            // The page's own element, outside any component, as a host's
+            // editor is: unit's styles leave its box as the page drew it.
+            div { class: "gallery-own" }
+        }
+    }
+}
+
+/// In a browser's canvas, the page behind the canvas takes the gallery's
+/// background, by day and by night, and the appearance it is shown in: a
+/// phone's browser draws its own bars in the page's color
+/// (gallery/blitz/index.html).
+fn page_colours(_shown: &Theme, _appearance: Appearance) {
     #[cfg(all(feature = "native", target_arch = "wasm32"))]
     {
         use wasm_bindgen::JsCast;
@@ -199,20 +286,10 @@ fn Shown(
         {
             let _ = page.call3(
                 &global,
-                &shown.light.bg.into(),
-                &shown.dark.bg.into(),
-                &appearance().attr().into(),
+                &_shown.light.bg.into(),
+                &_shown.dark.bg.into(),
+                &_appearance.attr().into(),
             );
-        }
-    }
-    rsx! {
-        UnitRoot { appearance: appearance(), density: density(), accent, theme: shown, motion: motion(), presents: presents(), class: "gallery",
-            style { {GALLERY_CSS} }
-            Sized { size }
-            Page { appearance, density, theme, motion, presents }
-            // The page's own element, outside any component, as a host's
-            // editor is: unit's styles leave its box as the page drew it.
-            div { class: "gallery-own" }
         }
     }
 }
@@ -377,6 +454,7 @@ fn Page(
     let mut picked = use_signal(|| Some(2usize));
     let mut modal = use_signal(|| false);
     let mut sheet = use_signal(|| false);
+    let mut alert = use_signal(|| false);
     // A sheet put in the page only while it is open, as an app that
     // mounts each of its sheets on demand does.
     let mut mounted = use_signal(|| false);
@@ -537,6 +615,9 @@ fn Page(
             Stack { axis: Axis::Horizontal, align: Align::Center, wrap: true,
                 Heading { level: 1, "unit" }
                 Spacer {}
+                if let Some(InKit(mut kit)) = try_consume_context::<InKit>() {
+                    Button { onpress: move |_| kit.set(true), "Liquid Glass kit" }
+                }
                 // unit's own; those drawn after a platform are in a card.
                 Segmented {
                     label: "Theme",
@@ -1082,6 +1163,7 @@ fn Page(
                                 move |a| said.set(format!("The alert answered {a:?}.")),
                             );
                         }, "Confirm…" }
+                        Button { onpress: move |_| alert.set(true), "Alert…" }
                         Button { onpress: move |_| {
                             unit.open_actions(
                                 ActionSheet::new(vec![
@@ -1152,6 +1234,13 @@ fn Page(
                     onclose: move |_| mounted.set(false),
                 Text { "In the page only while open." }
             }
+        }
+        Alert { open: alert(), title: "Save changes?", message: "Your edits will be lost if you don’t save them.",
+            actions: vec![AlertAction::destructive("Discard"), AlertAction::cancel("Keep editing"), AlertAction::new("Save").preferred()],
+            onaction: move |i| {
+                alert.set(false);
+                said.set(format!("The alert's button {i} pressed."));
+            },
         }
         Modal { open: sheet(), title: "A sheet", placement: Placement::Sheet,
                 cancel: "Cancel", done: "Done", onclose: move |_| sheet.set(false),

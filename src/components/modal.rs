@@ -264,9 +264,170 @@ pub fn Modal(
     }
 }
 
+/// How one of an [`Alert`]'s buttons is drawn, and where it goes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ActionStyle {
+    #[default]
+    Default,
+    /// Leaves things as they are. It is first of two buttons and last of
+    /// more, and Escape presses it.
+    Cancel,
+    /// Destroys something.
+    Destructive,
+}
+
+/// One of an [`Alert`]'s buttons.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AlertAction {
+    pub label: String,
+    pub style: ActionStyle,
+    /// The one the alert most expects, drawn in the accent.
+    pub preferred: bool,
+    pub enabled: bool,
+}
+
+impl AlertAction {
+    pub fn new(label: impl Into<String>) -> Self {
+        Self {
+            label: label.into(),
+            style: ActionStyle::Default,
+            preferred: false,
+            enabled: true,
+        }
+    }
+
+    pub fn cancel(label: impl Into<String>) -> Self {
+        Self {
+            style: ActionStyle::Cancel,
+            ..Self::new(label)
+        }
+    }
+
+    pub fn destructive(label: impl Into<String>) -> Self {
+        Self {
+            style: ActionStyle::Destructive,
+            ..Self::new(label)
+        }
+    }
+
+    pub fn preferred(self) -> Self {
+        Self {
+            preferred: true,
+            ..self
+        }
+    }
+
+    pub fn enabled(self, enabled: bool) -> Self {
+        Self { enabled, ..self }
+    }
+}
+
+/// The order an alert's buttons are drawn in: as given, but Cancel first of
+/// two and last of more.
+fn arranged(actions: &[AlertAction]) -> Vec<usize> {
+    let cancels = |i: &usize| actions[*i].style == ActionStyle::Cancel;
+    let mut order: Vec<usize> = (0..actions.len()).collect();
+    if actions.len() == 2 {
+        order.sort_by_key(|i| !cancels(i));
+    } else {
+        order.sort_by_key(cancels);
+    }
+    order
+}
+
+/// A question over the page while `open`, or something it has to say, with
+/// as many buttons as it has answers: `onaction` is given which of
+/// `actions` was pressed, and the page sets `open` false. A press beside it
+/// does nothing; Escape presses its Cancel, if it has one.
+///
+/// A question with one answer and Cancel, or one that asks for a line of
+/// text, can be asked from anywhere with no element of its own:
+/// [`Unit::open_dialog`](crate::Unit::open_dialog).
+#[component]
+pub fn Alert(
+    open: bool,
+    title: Option<String>,
+    message: Option<String>,
+    actions: Vec<AlertAction>,
+    onaction: EventHandler<usize>,
+) -> Element {
+    let unit = use_unit();
+    let id = use_hook(next_id);
+    let cancel = actions
+        .iter()
+        .position(|a| a.style == ActionStyle::Cancel && a.enabled);
+    let close: Rc<dyn Fn()> = Rc::new(move || {
+        if let Some(i) = cancel {
+            onaction.call(i);
+        }
+    });
+    unit.modal(id, open.then_some(close));
+    use_drop(move || unit.modal(id, None));
+    let (safe, keyboard) = unit.edges();
+    let style = format!(
+        "display: {}; padding: {}px {}px {}px {}px",
+        if open { "flex" } else { "none" },
+        safe.top + 16.0,
+        safe.right + 16.0,
+        safe.bottom.max(keyboard) + 16.0,
+        safe.left + 16.0
+    );
+    let stacked = if actions.len() > 2 {
+        " unit-stacked"
+    } else {
+        ""
+    };
+    let alone = if title.is_none() { " unit-alone" } else { "" };
+    let (named, told) = (title.is_some(), message.is_some());
+    rsx! {
+        div { class: "unit-modal-place", style,
+            onpointerdown: move |e: PointerEvent| e.stop_propagation(),
+            onwheel: move |e: WheelEvent| {
+                e.prevent_default();
+                e.stop_propagation();
+            },
+            div { class: "unit-dialog unit-alert", role: "alertdialog", "aria-modal": "true",
+                "aria-labelledby": if named { "unit-{id}" } else { "unit-{id}-message" },
+                "aria-describedby": (named && told).then(|| format!("unit-{id}-message")),
+                if let Some(t) = title {
+                    div { class: "unit-dialog-title", id: "unit-{id}", "{t}" }
+                }
+                if let Some(m) = message {
+                    div { class: "unit-dialog-message{alone}", id: "unit-{id}-message", "{m}" }
+                }
+                div { class: "unit-dialog-buttons{stacked}",
+                    for i in arranged(&actions) {
+                        Button { key: "{i}",
+                            variant: match (actions[i].style, actions[i].preferred) {
+                                (ActionStyle::Destructive, _) => Variant::Danger,
+                                (_, true) => Variant::Primary,
+                                _ => Variant::Default,
+                            },
+                            disabled: !actions[i].enabled,
+                            onpress: move |_| onaction.call(i),
+                            "{actions[i].label}"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cancel_is_first_of_two_buttons_and_last_of_three() {
+        let (ok, no, gone) = (
+            AlertAction::new("OK"),
+            AlertAction::cancel("Cancel"),
+            AlertAction::destructive("Delete"),
+        );
+        assert_eq!(arranged(&[ok.clone(), no.clone()]), [1, 0]);
+        assert_eq!(arranged(&[gone, no, ok]), [0, 2, 1]);
+    }
 
     #[test]
     fn a_sheet_suits_a_phone_held_upright_and_nothing_wider() {
