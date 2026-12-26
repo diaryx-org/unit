@@ -33,7 +33,7 @@ use dioxus::prelude::*;
 
 use crate::components::button::Pressable;
 use crate::icon::{Icon, Ink, paths};
-use crate::theme::Density;
+use crate::theme::{Density, Theme};
 use crate::unit::{Insets, Unit, use_unit};
 use crate::{Button, Variant};
 
@@ -85,21 +85,33 @@ pub(crate) fn use_safe() -> Insets {
     }
 }
 
-impl Unit {
+impl Theme {
     /// Whether a [`Frame`]'s bars float over the page, as panes of glass a
     /// margin in from its edges.
-    fn bars_float(&self) -> bool {
-        *self.density.peek() == Density::Touch && self.theme.peek().shape.bar_inset > 0.0
+    fn bars_float(&self, density: Density) -> bool {
+        density == Density::Touch && self.shape.bar_inset > 0.0
     }
 
-    /// How much of the page a bar `height` tall covers, margins and rule
-    /// and all.
-    fn bar_covers(&self, height: f64) -> f64 {
-        if self.bars_float() {
-            height + 2.0 * self.theme.peek().shape.bar_inset
+    /// How much of the page a [`Frame`]'s bar `height` tall covers, its
+    /// margins and rule and all ([`DOCK`], [`BAR`]), the safe area not
+    /// counted: for an app that reckons its page's room above the frame.
+    /// Under one, it is [`use_room`].
+    pub fn bar_covers(&self, density: Density, height: f64) -> f64 {
+        if self.bars_float(density) {
+            height + 2.0 * self.shape.bar_inset
         } else {
             height + 1.0
         }
+    }
+}
+
+impl Unit {
+    fn bars_float(&self) -> bool {
+        self.theme.peek().bars_float(*self.density.peek())
+    }
+
+    fn bar_covers(&self, height: f64) -> f64 {
+        self.theme.peek().bar_covers(*self.density.peek(), height)
     }
 }
 

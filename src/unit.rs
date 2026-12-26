@@ -465,10 +465,10 @@ impl Unit {
     }
 
     /// How long what goes takes to go, for what Rust holds on to while it
-    /// does (a menu, a toast): `None` where nothing moves, or where there is
+    /// does (a menu, a toast, an app's own preview): `None` where nothing moves, or where there is
     /// no way to wait (no host's sleep, and not a browser), so it goes at
     /// once.
-    pub(crate) fn exit_time(&self) -> Option<Duration> {
+    pub fn exit_time(&self) -> Option<Duration> {
         let can_wait = self.sleep().is_some();
         let ms = self
             .theme

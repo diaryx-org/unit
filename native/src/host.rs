@@ -6,14 +6,15 @@
 //! An app launched by dioxus-native mounts [`Host`] first under its
 //! `UnitRoot`, and that is all. One that runs its own event loop calls
 //! [`equip`] once for each page, and [`measure`]`(…).`[`tell`](Measured::tell)
-//! when its window changes and whenever [`watch`] calls.
+//! when its window changes and whenever [`watch`] calls. [`use_measured`] is
+//! those facts as a signal, for an app that lays itself out by them.
 //!
 //! | | Keyboard | Safe area | Dark | Less motion |
 //! |---|---|---|---|---|
 //! | iOS | UIKit's notifications | winit | `UIScreen`'s traits | UIKit |
 //! | macOS | | winit | winit | `NSWorkspace` |
 //! | a browser's canvas | `visualViewport` | winit | winit | the browser's media query |
-//! | Android | the app's [`Edges`] | the app's [`Edges`] | winit | |
+//! | Android | the app ([`supply`]) | the app | the app | the app |
 //! | Linux, Windows | | | winit | |
 
 use std::cell::{Cell, RefCell};
@@ -55,11 +56,16 @@ impl Measured {
     }
 }
 
-/// The safe area, and the keyboard's cover of the window's bottom with the
-/// safe area under it, both in CSS pixels: what an app reads for itself on a
-/// platform this crate does not (Android, by JNI, which winit says nothing
-/// of), given to [`Host`].
-pub type Edges = fn(&dyn Window) -> Option<(Insets, f64)>;
+/// What an app reads for itself where this crate cannot: Android, whose
+/// window winit says nothing of but its size, and which is asked by JNI.
+pub type Supply = fn(&dyn Window, &mut Measured);
+
+/// Have `f` amend everything [`measure`] reads from now on, on this thread:
+/// it is given what was read and writes over what it knows better. Called
+/// once, before the first window's page is drawn.
+pub fn supply(f: Supply) {
+    SUPPLY.set(Some(f));
+}
 
 /// Read `window`'s facts, now.
 ///
@@ -96,14 +102,18 @@ pub fn measure(window: &dyn Window) -> Measured {
     }
     #[cfg(any(target_arch = "wasm32", target_os = "ios", target_os = "android"))]
     let _ = (&mut safe, &mut keyboard);
-    Measured {
+    let mut measured = Measured {
         width: f64::from(size.width) / scale,
         height,
         safe,
         keyboard,
         dark: system_dark(window),
         still: system_still(),
+    };
+    if let Some(f) = SUPPLY.get() {
+        f(window, &mut measured);
     }
+    measured
 }
 
 /// Whether the system draws dark.
@@ -138,6 +148,7 @@ thread_local! {
     /// screen; infinity while it is down.
     static KEYBOARD: Cell<f64> = const { Cell::new(f64::INFINITY) };
     static WATCHERS: RefCell<Vec<(u64, Watcher)>> = const { RefCell::new(Vec::new()) };
+    static SUPPLY: Cell<Option<Supply>> = const { Cell::new(None) };
     static OBSERVING: Cell<bool> = const { Cell::new(false) };
 }
 
@@ -254,17 +265,20 @@ pub fn sleep(time: Duration) -> Pin<Box<dyn Future<Output = ()>>> {
 /// The page's host, for an app launched by dioxus-native: it tells unit all
 /// of [`Measured`] now and as it changes, and gives it the window's frames
 /// and all of [`equip`]'s. Mounted first under `UnitRoot`. In a page with no
-/// window (a test, a picture) it does nothing but tell unit `size`.
+/// window (a test, a picture) it does nothing but tell unit what it is given.
 #[component]
 pub fn Host(
     /// The window's size where the page has no window to ask.
     size: Option<(f64, f64)>,
-    /// What reads the safe area and the keyboard in this crate's place,
-    /// where it answers.
-    #[props(default)]
-    edges: ReadEdges,
+    /// All of its facts, likewise: a phone's safe area and keyboard drawn
+    /// with no phone.
+    measured: Option<Measured>,
 ) -> Element {
     let unit = use_unit();
+    if let Some(measured) = measured {
+        measured.tell(unit);
+        return rsx! {};
+    }
     if let Some((width, height)) = size {
         unit.set_viewport(width, height);
         return rsx! {};
@@ -273,57 +287,46 @@ pub fn Host(
     if window.is_none() {
         return rsx! {};
     }
-    rsx! { Windowed { edges } }
-}
-
-/// An app's [`Edges`], or none.
-#[derive(Clone, Copy, Default)]
-pub struct ReadEdges(pub Option<Edges>);
-
-impl PartialEq for ReadEdges {
-    fn eq(&self, _: &Self) -> bool {
-        // A function, given once.
-        true
-    }
-}
-
-impl From<Edges> for ReadEdges {
-    fn from(f: Edges) -> Self {
-        ReadEdges(Some(f))
-    }
+    rsx! { Windowed {} }
 }
 
 #[component]
-fn Windowed(edges: ReadEdges) -> Element {
+fn Windowed() -> Element {
     let unit = use_unit();
     let window = dioxus_native::use_window();
-    let now = {
-        let window = window.clone();
-        move || {
-            let mut m = measure(&*window);
-            if let Some((safe, keyboard)) = edges.0.and_then(|f| f(&*window)) {
-                (m.safe, m.keyboard) = (safe, keyboard);
-            }
-            m.tell(unit);
+    let measured = use_measured();
+    // As it is drawn, so that what is mounted after it is drawn once, right.
+    measured.read().tell(unit);
+    use_hook(move || {
+        equip(unit, &*window);
+        if let Some(shell) = try_consume_context::<Arc<dyn blitz_traits::shell::ShellProvider>>() {
+            // Held weakly: the shell holds its window, which stays on
+            // screen, drawn no more, for as long as anything holds it.
+            let shell = Arc::downgrade(&shell);
+            unit.set_frames(move || match shell.upgrade() {
+                Some(shell) => Box::pin(blitz_traits::shell::next_frame(&*shell)),
+                None => Box::pin(async { false }),
+            });
+        }
+    });
+    rsx! {}
+}
+
+/// The facts of the window this page is in, kept as they change: what
+/// [`Host`] tells unit, for an app that needs them above its `UnitRoot` or
+/// lays its own page out by them. The page must have a window.
+pub fn use_measured() -> ReadSignal<Measured> {
+    let window = dioxus_native::use_window();
+    let mut measured = use_signal(|| measure(&*window));
+    let mut now = move || {
+        let m = measure(&*window);
+        if *measured.peek() != m {
+            measured.set(m);
         }
     };
     use_hook({
-        let now = now.clone();
-        let window = window.clone();
+        let mut now = now.clone();
         move || {
-            now();
-            equip(unit, &*window);
-            if let Some(shell) =
-                try_consume_context::<Arc<dyn blitz_traits::shell::ShellProvider>>()
-            {
-                // Held weakly: the shell holds its window, which stays on
-                // screen, drawn no more, for as long as anything holds it.
-                let shell = Arc::downgrade(&shell);
-                unit.set_frames(move || match shell.upgrade() {
-                    Some(shell) => Box::pin(blitz_traits::shell::next_frame(&*shell)),
-                    None => Box::pin(async { false }),
-                });
-            }
             // The platform calls outside the page's runtime, where nothing
             // can be drawn from: a task of the page's hears it.
             let mark = Rc::new(Bell::default());
@@ -331,7 +334,6 @@ fn Windowed(edges: ReadEdges) -> Element {
                 let mark = mark.clone();
                 move || mark.ring()
             });
-            let now = now.clone();
             spawn(async move {
                 let _watch = watch;
                 loop {
@@ -341,18 +343,30 @@ fn Windowed(edges: ReadEdges) -> Element {
             });
         }
     });
+    // Android tells winit of its bars and its keyboard, and winit tells
+    // nobody (`InsetsChanged`, a TODO of its): asked for instead.
+    #[cfg(target_os = "android")]
+    use_hook({
+        let mut now = now.clone();
+        move || {
+            spawn(async move {
+                loop {
+                    sleep(Duration::from_millis(100)).await;
+                    now();
+                }
+            })
+        }
+    });
     dioxus_native::use_window_event(move |event, _| match event {
         WindowEvent::SurfaceResized(_)
         | WindowEvent::ScaleFactorChanged { .. }
         | WindowEvent::ThemeChanged(_)
         | WindowEvent::Focused(_) => now(),
         // A phone's window says its safe area changed by a redraw alone.
-        WindowEvent::RedrawRequested if cfg!(any(target_os = "ios", target_os = "android")) => {
-            now()
-        }
+        WindowEvent::RedrawRequested if cfg!(target_os = "ios") => now(),
         _ => {}
     });
-    rsx! {}
+    measured.into()
 }
 
 /// Rung outside the page's runtime, heard by a task in it.

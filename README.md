@@ -138,7 +138,11 @@ rsx! { UnitRoot { unit_native::Host {} /* the page */ } }
 
 An app with an event loop of its own calls `unit_native::equip` for each page,
 and `unit_native::measure(&window).tell(unit)` when its window changes and
-when `unit_native::watch` says the keyboard has moved. What either tells:
+when `unit_native::watch` says the keyboard has moved. An app that reads the
+window's facts itself, above its root, has them as a signal from
+`unit_native::use_measured`. What unit cannot read (on Android, whose winit says
+only how large the window is) the app gives once, before its first page, with
+`unit_native::supply`. What is told:
 
 | Call | When | Without it |
 |---|---|---|

@@ -53,7 +53,7 @@ mod translate;
 mod uikit;
 
 pub use host::{
-    Edges, Host, Measured, ReadEdges, Watch, equip, keyboard_top, measure, sleep, watch,
+    Host, Measured, Supply, Watch, equip, keyboard_top, measure, sleep, supply, use_measured, watch,
 };
 
 /// What shows the system's menus over `window`, for

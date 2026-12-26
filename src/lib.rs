@@ -87,7 +87,8 @@ pub use components::code_field::CodeField;
 pub use components::collection::{Column, Sort, Table, TableRow, Tile, TileGrid};
 pub use components::file_button::FileButton;
 pub use components::frame::{
-    Dock, DockButton, DockItem, Frame, Sidebar, SidebarButton, ToolGap, Toolbar, use_room,
+    BAR, DOCK, Dock, DockButton, DockItem, Frame, SIDEBAR, Sidebar, SidebarButton, ToolGap,
+    Toolbar, use_room,
 };
 pub use components::hold::{Hold, LongPress, use_hold};
 pub use components::layout::{
