@@ -470,6 +470,7 @@ fn Page(
     let mut edges = use_signal(|| 0usize);
     let mut tip = use_signal(|| true);
     let mut place = use_signal(|| 0usize);
+    let mut went = use_signal(Vec::<&str>::new);
     let mut journal = use_signal(|| false);
     let mut folder = use_signal(|| String::from("Archive"));
     // The file browser: where it is, how it shows the folder, what it has
@@ -892,6 +893,36 @@ fn Page(
                             Row { key: "{i}", title: m, subtitle: (i == 0).then(|| "What the editor writes".to_string()),
                                   accessory: Accessory::Check(markup() == i),
                                   onpress: move |_| markup.set(i) }
+                        }
+                    }
+                }
+                Card { title: "Navigation stack",
+                    div { style: "height: 190px",
+                        NavStack {
+                            onback: move |_| { went.write().pop(); },
+                            places: std::iter::once("Library").chain(went()).enumerate().map(|(depth, name)| {
+                                let within: &[&str] = match depth {
+                                    0 => &["Journal", "Letters"],
+                                    1 => &["October", "November"],
+                                    _ => &[],
+                                };
+                                let under = depth.checked_sub(1).map(|d| match d {
+                                    0 => "Library",
+                                    d => went()[d - 1],
+                                });
+                                Place::new(name, rsx! {
+                                    NavBar { title: name, back: under.map(str::to_string), onback: move |_| { went.write().pop(); } }
+                                    Section {
+                                        for &d in within {
+                                            Row { key: "{d}", title: d, accessory: Accessory::Chevron,
+                                                  onpress: move |_| went.write().push(d) }
+                                        }
+                                        if within.is_empty() {
+                                            Row { title: "Nothing written yet" }
+                                        }
+                                    }
+                                })
+                            }).collect::<Vec<_>>(),
                         }
                     }
                 }

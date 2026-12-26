@@ -123,7 +123,7 @@ fn near(a: f64, b: f64) -> bool {
 #[test]
 fn a_page_is_pushed_over_the_list_and_goes_back() {
     let mut doc = page(None, 402.0);
-    let away = |doc: &DioxusDocument| all(doc, ".kit-page[aria-hidden]", None).len() == 1;
+    let away = |doc: &DioxusDocument| all(doc, ".kit-page", None).is_empty();
     assert!(away(&doc));
     press(&mut doc, ".unit-row", Some("Alert"));
     assert!(!away(&doc));

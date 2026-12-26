@@ -297,6 +297,20 @@ pub const CSS: &str = r#"
 .unit-drag-field { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 1000;
                    touch-action: none; pointer-events: none; }
 .unit-drag-field.on { pointer-events: auto; }
+/* A navigation stack. Its places are clipped only while they slide, and have
+   no transform at rest: what is in one may then reach past it. */
+.unit-nav { position: relative; width: 100%; height: 100%; }
+.unit-nav.moving { overflow: hidden; }
+/* Sideways, a finger is the stack's; up and down, the page's. */
+.unit-nav.swipes { touch-action: pan-y; }
+.unit-nav-place { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: var(--unit-bg); }
+/* Not `display: none`, under which Blitz forgets how far a thing was scrolled. */
+.unit-nav-place.kept { visibility: hidden; }
+.unit-nav-place[aria-hidden] { pointer-events: none; }
+.unit-nav-place.over { box-shadow: 0 0 12px rgba(0, 0, 0, 0.04); }
+.unit-nav-dim { display: none; position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 1000;
+                background: #000000; pointer-events: none; }
+.unit-nav-place.under > .unit-nav-dim { display: block; }
 .unit-radios { display: flex; flex-direction: column; gap: 4px; }
 .unit-radios.unit-row { flex-direction: row; gap: 14px; }
 .unit-radio { display: flex; align-items: center; gap: 8px; min-height: var(--unit-control-height); }

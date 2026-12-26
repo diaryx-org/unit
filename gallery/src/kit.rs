@@ -4,8 +4,9 @@
 //! picture that changes with its tab, alerts of every shape, menus, the
 //! controls whose knobs lift into lenses, and panes of glass to move about.
 //!
-//! In a window narrower than [`WIDE`] a page is pushed over the list and
-//! has a round button of glass to go back; in a wider one it is beside it.
+//! In a window narrower than [`WIDE`] a page is pushed over the list, in a
+//! [`NavStack`], and has a round button of glass to go back, as a finger
+//! from the left edge does; in a wider one it is beside it.
 //!
 //! `UNIT_PAGE=kit` (or `kit/alert`, one of [`Demo`]'s slugs) starts the
 //! gallery here, and so does `?page=kit` in a browser.
@@ -105,19 +106,10 @@ pub fn Kit(
         open.set(Some(demo));
     };
     let demo = last();
-    let pushed = open().is_some();
-    let place = match (wide, pushed) {
-        (true, _) => "kit-wide",
-        (false, true) => "kit-pushed",
-        (false, false) => "",
-    };
+    let place = if wide { "kit-wide" } else { "" };
     let safe = window.safe;
-    rsx! {
-        style { {CSS} }
-        div { class: "kit {place}",
-            style: "--kit-top: {safe.top}px; --kit-bottom: {safe.bottom}px; --kit-left: {safe.left}px; --kit-right: {safe.right}px",
+    let list = rsx! {
             div { class: "kit-list", role: "navigation", "aria-label": "Components",
-                "aria-hidden": (!wide && pushed).then_some("true"),
                 div { class: "kit-list-scroll",
                     div { class: "kit-large-title", role: "heading", "aria-level": "1", "unit" }
                     div { class: "kit-lead", "Components in Liquid Glass, as iOS 26 draws them." }
@@ -144,8 +136,9 @@ pub fn Kit(
                     }
                 }
             }
+    };
+    let page = rsx! {
             div { class: "kit-page",
-                "aria-hidden": (!wide && !pushed).then_some("true"),
                 match demo {
                     Demo::TabBar => rsx! { TabBarDemo {} },
                     Demo::Alert => rsx! { AlertDemo {} },
@@ -164,6 +157,26 @@ pub fn Kit(
                                      onpress: move |_| open.set(None) }
                         }
                     }
+                }
+            }
+    };
+    rsx! {
+        style { {CSS} }
+        div { class: "kit {place}",
+            style: "--kit-top: {safe.top}px; --kit-bottom: {safe.bottom}px; --kit-left: {safe.left}px; --kit-right: {safe.right}px",
+            if wide {
+                {list}
+                {page}
+            } else {
+                NavStack {
+                    places: [
+                        Some(Place::new("list", list)),
+                        open().map(|demo| Place::new(demo.slug(), page)),
+                    ]
+                    .into_iter()
+                    .flatten()
+                    .collect::<Vec<_>>(),
+                    onback: move |_| open.set(None),
                 }
             }
         }
@@ -612,13 +625,9 @@ const SUN: &str = "M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 2v2M12 20v2M4.9 4.9l1.4 
 const CSS: &str = r#"
 html, body { margin: 0; }
 .kit { position: fixed; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; background: var(--unit-bg); font-size: 17px; }
-.kit-list, .kit-page { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; background: var(--unit-bg);
-                       transition: transform var(--unit-motion-enter) cubic-bezier(0.2, 0.8, 0.2, 1); }
-.kit-page { transform: translateX(100%); }
-.kit-pushed .kit-list { transform: translateX(-30%); }
-.kit-pushed .kit-page { transform: translateX(0px); }
+.kit-list, .kit-page { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; background: var(--unit-bg); }
 .kit-wide .kit-list { right: auto; width: 320px; border-right: 1px solid var(--unit-separator); }
-.kit-wide .kit-page { left: 321px; transform: none; }
+.kit-wide .kit-page { left: 321px; }
 .kit-list-scroll, .kit-scroll { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow-y: auto; box-sizing: border-box;
     display: flex; flex-direction: column; gap: 22px; }
 .kit-list-scroll { padding: calc(var(--kit-top) + 66px) 16px calc(var(--kit-bottom) + 32px) calc(var(--kit-left) + 16px); }

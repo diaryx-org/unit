@@ -5,7 +5,7 @@
 //! Buttons, toggles, checkboxes, switches, radio groups, segmented
 //! controls, sliders, text fields, one-time codes, selects, menus with
 //! submenus, context menus, chips, tabs, list boxes, disclosures, rows in
-//! groups, a phone's navigation and tab bars, a tree, dialogs, action
+//! groups, a phone's navigation stack and its navigation and tab bars, a tree, dialogs, action
 //! sheets, modals and sheets, toasts, a long press, icons, and the layout
 //! and text round them; and for browsing files and photos, a grid of tiles
 //! and a table of rows that choose as a desktop's file browser does, a
@@ -98,6 +98,7 @@ pub use components::layout::{
 pub use components::list::{Accessory, Row, Section};
 pub use components::menus::{Chips, Choice, ContextMenu, MENU_GAP, MenuButton, Select, left_top};
 pub use components::modal::{ActionStyle, Alert, AlertAction, Modal, Placement};
+pub use components::nav_stack::{NavStack, Place, use_front};
 pub use components::navigation::{Breadcrumbs, Disclosure, ListBox, Tabs};
 pub use components::scrollbar::ScrollBar;
 pub use components::slider::Slider;
@@ -130,12 +131,12 @@ pub mod prelude {
         CodeField, Column, ContextMenu, Density, Dialog, Disclosure, Divider, Dock, DockButton,
         DockItem, EmptyState, Entry, Field, FileButton, Frame, Glass, GlassGroup, Heading, Icon,
         Ink, InputKind, Item, Keys, ListBox, LongPress, Look, MenuButton, Modal, MotionSetting,
-        NavBar, Orientation, Photo, PhotoViewer, Pick, Placement, Presents, Pressable, Progress,
-        RadioGroup, Row, ScrollBar, SearchField, Section, Segmented, Select, Selection,
-        SheetAction, Sidebar, SidebarButton, Slider, Sort, Spacer, Spot, Stack, Stepper, Swatch,
-        SwatchAction, Swatches, Switch, TabBar, Table, TableRow, Tabs, Text, TextArea, TextField,
-        Theme, Tile, TileGrid, Toast, ToggleButton, Tone, ToolGap, Toolbar, Tree, TreeRow, Unit,
-        UnitRoot, Variant, use_room, use_unit,
+        NavBar, NavStack, Orientation, Photo, PhotoViewer, Pick, Place, Placement, Presents,
+        Pressable, Progress, RadioGroup, Row, ScrollBar, SearchField, Section, Segmented, Select,
+        Selection, SheetAction, Sidebar, SidebarButton, Slider, Sort, Spacer, Spot, Stack, Stepper,
+        Swatch, SwatchAction, Swatches, Switch, TabBar, Table, TableRow, Tabs, Text, TextArea,
+        TextField, Theme, Tile, TileGrid, Toast, ToggleButton, Tone, ToolGap, Toolbar, Tree,
+        TreeRow, Unit, UnitRoot, Variant, use_front, use_room, use_unit,
     };
 }
 

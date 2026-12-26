@@ -52,21 +52,21 @@ pub(crate) const SLOP: f64 = 4.0;
 /// How long a spring takes to swing once, in seconds, how much it is damped
 /// (1 does not overshoot), and the push it is given as it is sent somewhere
 /// new.
-type Spring = (f64, f64, f64);
+pub(crate) type Spring = (f64, f64, f64);
 
 /// A value on a spring. Sent somewhere new it keeps its speed, which a CSS
 /// transition does not.
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Sprung {
-    at: f64,
+pub(crate) struct Sprung {
+    pub at: f64,
     /// A second.
-    speed: f64,
-    to: f64,
+    pub speed: f64,
+    pub to: f64,
     spring: Spring,
 }
 
 impl Sprung {
-    fn resting(at: f64) -> Sprung {
+    pub fn resting(at: f64) -> Sprung {
         Sprung {
             at,
             speed: 0.0,
@@ -75,7 +75,7 @@ impl Sprung {
         }
     }
 
-    fn send(&mut self, to: f64, spring: Spring) {
+    pub fn send(&mut self, to: f64, spring: Spring) {
         let pull = (TAU / spring.0).powi(2);
         self.speed += (to - self.to) * pull * spring.2;
         self.to = to;
@@ -83,7 +83,7 @@ impl Sprung {
     }
 
     /// `dt` seconds on, exactly: the same however the time is cut up.
-    fn advance(&mut self, dt: f64) {
+    pub fn advance(&mut self, dt: f64) {
         let (response, damping, _) = self.spring;
         let w = TAU / response;
         let (x0, v0) = (self.at - self.to, self.speed);
@@ -106,7 +106,7 @@ impl Sprung {
 
     /// Whether it is still to be seen moving, to `least`; at rest it is
     /// exactly where it was sent.
-    fn moving(&mut self, least: f64) -> bool {
+    pub fn moving(&mut self, least: f64) -> bool {
         if (self.at - self.to).abs() < least && self.speed.abs() < least * 10.0 {
             self.at = self.to;
             self.speed = 0.0;
@@ -558,7 +558,7 @@ impl Lens {
 
 /// Whether a browser's reader has asked for less motion, where the page
 /// leaves that to the system. Elsewhere the host says so itself.
-fn asks_for_less(setting: crate::theme::MotionSetting) -> bool {
+pub(crate) fn asks_for_less(setting: crate::theme::MotionSetting) -> bool {
     #[cfg(target_arch = "wasm32")]
     if setting == crate::theme::MotionSetting::System {
         use wasm_bindgen::JsCast;
