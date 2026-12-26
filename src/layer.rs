@@ -529,10 +529,7 @@ fn LayerView(unit: Unit) -> Element {
                 .as_mut()
                 .is_some_and(|(m, _)| m.finger_up(crate::scroll::now()));
         if goes {
-            crate::scroll::frames(unit, gliding, move |dt| {
-                let mut l = unit.layer;
-                l.write().menu.as_mut().is_some_and(|(m, _)| m.glide(dt))
-            });
+            carry_on(unit, gliding);
         }
     };
     // The layer itself is always displayed, and lets the pointer through to
@@ -589,12 +586,12 @@ fn LayerView(unit: Unit) -> Element {
                 },
             }
             for (depth, level) in levels.into_iter().enumerate() {
-                MenuLevel { key: "{depth}", unit, depth, level, pours, under: under[depth] }
+                MenuLevel { key: "{depth}", unit, depth, level, gliding, pours, under: under[depth] }
             }
             // The menu just closed, going: after the live levels, so that
             // whatever looks for a menu finds the one open first.
             for (depth, level) in leaving.into_iter().enumerate() {
-                MenuLevel { key: "leaving-{depth}", unit, depth, level, pours, leaving: true }
+                MenuLevel { key: "leaving-{depth}", unit, depth, level, gliding, pours, leaving: true }
             }
             DialogView { unit, dialog, top: safe.top, bottom: safe.bottom.max(keyboard) }
             ActionsView { unit, sheet: actions, bottom: safe.bottom }
@@ -617,6 +614,15 @@ fn pouring(until: Until) -> bool {
     crate::scroll::now() < until.peek().1
 }
 
+/// Carry on the level of the menu that was let go of moving, or past an end
+/// ([`Menu::glide`]).
+fn carry_on(unit: Unit, gliding: Signal<bool>) {
+    crate::scroll::frames(unit, gliding, move |dt| {
+        let mut l = unit.layer;
+        l.write().menu.as_mut().is_some_and(|(m, _)| m.glide(dt))
+    });
+}
+
 /// One level of the open menu, or, `leaving`, of the menu just closed: a
 /// drawing going in its own motion that nothing reads and no pointer
 /// reaches.
@@ -625,6 +631,8 @@ fn MenuLevel(
     unit: Unit,
     depth: usize,
     level: Option<Level>,
+    /// Whether a level is moving by itself ([`carry_on`]).
+    gliding: Signal<bool>,
     /// Whether the theme's menus pour out of what opened them.
     #[props(default)]
     pours: bool,
@@ -655,9 +663,8 @@ fn MenuLevel(
                 // Taller than the page has room for: that tall, less the
                 // menu's own padding and border, and scrolling.
                 // The rows are scrolled by the menu itself (`Menu::finger_move`,
-                // `Menu::wheel`), not by the renderer, which has no rubber
-                // band and lights rows as they pass: the box only clips
-                // them. What is behind the menu takes no scroll from it.
+                // `Menu::wheel`), not by the renderer, which lights rows as
+                // they pass: the box only clips them. What is behind the menu takes no scroll from it.
                 match l.clip {
                     Some(_) => format!(
                         "height: {}px; overflow: hidden; overscroll-behavior: contain",
@@ -754,8 +761,12 @@ fn MenuLevel(
                         // scroll is how far down they have gone.
                         let (_, dy) = crate::scroll::wheel_delta(e.delta(), view);
                         let mut l = unit.layer;
-                        if let Some((m, _)) = l.write().menu.as_mut() {
-                            m.wheel(depth, -dy);
+                        let hand = crate::scroll::hand(&e.data());
+                        let goes = l.write().menu.as_mut().is_some_and(|(m, _)| {
+                            m.wheel(depth, hand, -dy, crate::scroll::now())
+                        });
+                        if goes {
+                            carry_on(unit, gliding);
                         }
                     },
                     div { style: "position: relative; top: {top}px",

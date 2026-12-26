@@ -610,6 +610,8 @@ pub struct Menu {
     /// A level a finger let go of moving, or past an end: which, and how it
     /// goes on ([`Menu::glide`]).
     glide: Option<(usize, crate::scroll::Glide)>,
+    /// The wheel or the trackpad over a level.
+    wheel: crate::scroll::Wheel,
     /// Whether the press under way went back from a submenu standing over
     /// its parent ([`Menu::press_under`]): its release chooses nothing.
     swallow: bool,
@@ -660,6 +662,7 @@ impl Menu {
             armed: false,
             pull: None,
             glide: None,
+            wheel: Default::default(),
             swallow: false,
         }
     }
@@ -771,12 +774,35 @@ impl Menu {
         moving
     }
 
-    /// A wheel over level `depth`, by `dy` CSS pixels: its rows scroll,
-    /// between their ends.
-    pub fn wheel(&mut self, depth: usize, dy: f64) {
-        self.glide = None;
-        if let Some(level) = self.levels.get_mut(depth) {
-            level.scroll = (level.scroll + dy).clamp(0.0, level.reach());
+    /// A wheel or a trackpad over level `depth`, by `dy` CSS pixels: its
+    /// rows scroll, and fingers pull them past either end. Whether the level
+    /// now goes on by itself ([`Menu::glide`]).
+    pub fn wheel(&mut self, depth: usize, hand: crate::scroll::Hand, dy: f64, now: f64) -> bool {
+        use crate::scroll::{Glide, Wheeled};
+        let Some(level) = self.levels.get_mut(depth) else {
+            return false;
+        };
+        let (max, view) = (level.reach(), level.view().max(1.0));
+        match self
+            .wheel
+            .turn(hand, dy, level.scroll, (0.0, max), view, now)
+        {
+            Wheeled::Stay => false,
+            Wheeled::To(y) => {
+                self.glide = None;
+                level.scroll = y;
+                false
+            }
+            Wheeled::Go(vel) => {
+                let glide = Glide {
+                    pos: level.scroll,
+                    vel,
+                    min: 0.0,
+                    max,
+                };
+                self.glide = Some((depth, glide));
+                true
+            }
         }
     }
 
@@ -1142,7 +1168,7 @@ mod tests {
         let rest = m.levels[0].scroll;
         assert!(rest > let_go + 50.0 && rest <= reach, "{let_go} -> {rest}");
         // The wheel stops at an end; a key brings the row it lights into view.
-        m.wheel(0, 1e6);
+        m.wheel(0, crate::scroll::Hand::Notch, 1e6, 0.0);
         assert_eq!(m.levels[0].scroll, reach);
         m.levels[0].hot = None;
         m.key(
@@ -1507,7 +1533,7 @@ mod tests {
         let mut many: Vec<Entry> = (0..30).map(|i| Item::new(i, "Row").into()).collect();
         many.push(Entry::submenu("More", vec![Item::new(99, "Last").into()]));
         let mut m = Menu::open_clear(many, (0.0, 150.0), 44.0, PHONE, KEPT, z);
-        m.wheel(0, 1e6);
+        m.wheel(0, crate::scroll::Hand::Notch, 1e6, 0.0);
         m.hover(0, 30);
         let (parent, sub) = (&m.levels[0], &m.levels[1]);
         let row = parent.row(30);

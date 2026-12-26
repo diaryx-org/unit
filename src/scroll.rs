@@ -27,12 +27,17 @@
 //! A view that carries a throw on reads the time with [`now`] and moves its
 //! [`Glide`] a frame at a time with [`frames`].
 //!
+//! A trackpad's fingers move a view as a finger on it does, past either end
+//! and back: [`Wheel`] says what each wheel event does to it, from whose
+//! doing the event is ([`hand`]).
+//!
 //! [`ScrollBar`](crate::ScrollBar) draws a scroll's bar along either axis
 //! from the same model: [`Scroll::thumb`] is where its thumb is, and
 //! [`Scroll::offset_at`] the offset a thumb dragged somewhere stands for.
 
 use std::collections::VecDeque;
 
+use dioxus::html::WheelData;
 use dioxus::html::geometry::WheelDelta;
 
 use crate::Axis;
@@ -350,6 +355,116 @@ pub(crate) fn spring(x0: f64, v0: f64, dt: f64) -> (f64, f64) {
     (x, v)
 }
 
+/// The pull that [`rubber`] shows as `shown`.
+fn pulled(shown: f64, min: f64, max: f64, d: f64) -> f64 {
+    let d = d.max(1.0);
+    let take = |x: f64| (1.0 / (1.0 - (x / d).min(0.99)) - 1.0) * d / RUBBER;
+    if shown < min {
+        min - take(min - shown)
+    } else if shown > max {
+        max + take(shown - max)
+    } else {
+        shown
+    }
+}
+
+// ── A trackpad ────────────────────────────────────────────────────────────
+
+/// Whose doing a wheel event is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hand {
+    /// A mouse wheel's notch, or a device that does not say.
+    Notch,
+    /// Fingers on a trackpad, moving the view.
+    Fingers,
+    /// The fingers lifted.
+    Lifted,
+    /// The momentum they left the view with, which the system carries on.
+    Momentum,
+}
+
+/// Reads whose doing a wheel event is from the renderer's own event.
+pub type ReadHand = fn(&WheelData) -> Hand;
+
+static READ_HAND: std::sync::OnceLock<ReadHand> = std::sync::OnceLock::new();
+
+/// Have [`hand`] ask `read`. The host does, once (`unit-native` does it for
+/// Blitz): Dioxus's own wheel event says nothing of a trackpad's phases.
+pub fn set_read_hand(read: ReadHand) {
+    let _ = READ_HAND.set(read);
+}
+
+/// Whose doing the wheel event `e` is: a [`Hand::Notch`] where the renderer
+/// does not say, as a browser does not.
+pub fn hand(e: &WheelData) -> Hand {
+    READ_HAND.get().map_or(Hand::Notch, |read| read(e))
+}
+
+/// What a wheel event does to a view, along one axis.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Wheeled {
+    /// Nothing: a view moving by itself carries on.
+    Stay,
+    /// The view goes here, and one moving by itself stops.
+    To(f64),
+    /// The view is let go of, and carries on by itself from where it is at
+    /// this speed, in CSS pixels a millisecond: a [`Glide`]'s, which takes
+    /// it past an end and back.
+    Go(f64),
+}
+
+/// A view moved by a wheel or a trackpad, along one axis. Fingers pull it
+/// past either end as one on a phone does ([`rubber`]), and it springs back
+/// as they lift; momentum that reaches an end carries on past it and comes
+/// back. A mouse's wheel stops at the end.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Wheel {
+    /// When the last event came, in milliseconds.
+    last: f64,
+    /// The momentum under way has nothing more to do: it has thrown the view
+    /// past an end, or follows fingers that let it go there.
+    spent: bool,
+}
+
+impl Wheel {
+    /// An event of `by` CSS pixels, positive toward the end, over a view `d`
+    /// long that is at `at` and may go from `min` to `max`.
+    pub fn turn(
+        &mut self,
+        hand: Hand,
+        by: f64,
+        at: f64,
+        (min, max): (f64, f64),
+        d: f64,
+        now: f64,
+    ) -> Wheeled {
+        let since = (now - self.last).clamp(4.0, 50.0);
+        self.last = now;
+        let past = at < min || at > max;
+        if matches!(hand, Hand::Notch | Hand::Fingers) {
+            self.spent = false;
+        }
+        match hand {
+            Hand::Notch | Hand::Fingers if by == 0.0 => Wheeled::Stay,
+            // A view on its way back from past an end is not hurried.
+            Hand::Notch if (at < min && by < 0.0) || (at > max && by > 0.0) => Wheeled::Stay,
+            Hand::Notch => Wheeled::To((at + by).clamp(min, max)),
+            Hand::Fingers => Wheeled::To(rubber(pulled(at, min, max, d) + by, min, max, d)),
+            Hand::Lifted if past => {
+                self.spent = true;
+                Wheeled::Go(0.0)
+            }
+            Hand::Lifted => Wheeled::Stay,
+            Hand::Momentum if self.spent || past || by == 0.0 => Wheeled::Stay,
+            Hand::Momentum if at + by < min || at + by > max => {
+                self.spent = true;
+                Wheeled::Go(by / since)
+            }
+            Hand::Momentum => Wheeled::To(at + by),
+        }
+    }
+}
+
 pub use crate::components::viewer::frames;
 
 /// Milliseconds from a start of its own: the time a [`Tracker`] is given
@@ -471,6 +586,44 @@ mod tests {
         assert!(!s.wheel(0.0, -10.0), "at the end already");
         s.wheel(0.0, 1000.0);
         assert_eq!(s.y, 0.0);
+    }
+
+    #[test]
+    fn fingers_on_a_trackpad_pull_past_the_end_and_a_wheel_does_not() {
+        let turn = |w: &mut Wheel, hand, by, at| w.turn(hand, by, at, (0.0, 300.0), 100.0, 0.0);
+        let mut w = Wheel::default();
+        assert_eq!(turn(&mut w, Hand::Notch, 40.0, 290.0), Wheeled::To(300.0));
+        // Two pulls go as far as one of both, and as far back.
+        let Wheeled::To(once) = turn(&mut w, Hand::Fingers, 50.0, 300.0) else {
+            panic!("fingers move it");
+        };
+        let Wheeled::To(half) = turn(&mut w, Hand::Fingers, 25.0, 300.0) else {
+            panic!("fingers move it");
+        };
+        assert!(half > 305.0 && once > half && once - half < half - 300.0);
+        let Wheeled::To(twice) = turn(&mut w, Hand::Fingers, 25.0, half) else {
+            panic!("fingers move it");
+        };
+        assert!((twice - once).abs() < 1e-9);
+        let Wheeled::To(back) = turn(&mut w, Hand::Fingers, -60.0, once) else {
+            panic!("fingers move it");
+        };
+        assert!((back - 290.0).abs() < 1e-9);
+        // Let go of there, it springs back, and what momentum follows is not
+        // to pull it out again.
+        assert_eq!(turn(&mut w, Hand::Lifted, 0.0, once), Wheeled::Go(0.0));
+        assert_eq!(turn(&mut w, Hand::Momentum, 30.0, once), Wheeled::Stay);
+        assert_eq!(turn(&mut w, Hand::Momentum, 30.0, 300.0), Wheeled::Stay);
+    }
+
+    #[test]
+    fn momentum_that_reaches_an_end_goes_past_it_once() {
+        let mut w = Wheel::default();
+        let mut turn = |by, at, now| w.turn(Hand::Momentum, by, at, (0.0, 300.0), 100.0, now);
+        assert_eq!(turn(-20.0, 50.0, 0.0), Wheeled::To(30.0));
+        assert_eq!(turn(-20.0, 30.0, 10.0), Wheeled::To(10.0));
+        assert_eq!(turn(-20.0, 10.0, 20.0), Wheeled::Go(-2.0));
+        assert_eq!(turn(-20.0, 5.0, 30.0), Wheeled::Stay);
     }
 
     #[test]

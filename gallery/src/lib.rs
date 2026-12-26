@@ -371,7 +371,10 @@ const OWN_THEMES: usize = 4;
 
 const GALLERY_CSS: &str = r#"
 html, body { margin: 0; }
-.gallery { min-height: 100vh; padding: 20px 24px 80px; }
+/* The page is as long as its content: its colour goes on above and below it, where it is
+   pulled past its ends. */
+.gallery { min-height: 100vh; padding: 20px 24px 80px;
+           box-shadow: 0 -100vh 0 var(--unit-bg), 0 100vh 0 var(--unit-bg); }
 .gallery-grid { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
 .gallery-grid > .unit-card { width: 340px; max-width: 100%; }
 .gallery-grid > .unit-card.gallery-wide { width: 696px; }

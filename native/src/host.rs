@@ -27,6 +27,8 @@ use std::time::Duration;
 use dioxus::prelude::*;
 use dioxus_native::winit::event::WindowEvent;
 use dioxus_native::winit::window::Window;
+use dioxus_native::{BlitzWheelPhase, BlitzWheelSource, NativeWheelData};
+use unit::scroll::Hand;
 use unit::{Insets, Unit, use_unit};
 
 /// A window's facts, in CSS pixels ([`measure`]).
@@ -67,11 +69,28 @@ pub fn supply(f: Supply) {
     SUPPLY.set(Some(f));
 }
 
+/// Whose doing a wheel event is, as Blitz has it from winit.
+fn hand(e: &WheelData) -> Hand {
+    let Some(e) = e.downcast::<NativeWheelData>() else {
+        return Hand::Notch;
+    };
+    match (e.source(), e.phase()) {
+        (BlitzWheelSource::Momentum, _) => Hand::Momentum,
+        (BlitzWheelSource::Finger, BlitzWheelPhase::Ended | BlitzWheelPhase::Cancelled) => {
+            Hand::Lifted
+        }
+        (BlitzWheelSource::Finger, _) => Hand::Fingers,
+        _ => Hand::Notch,
+    }
+}
+
 /// Read `window`'s facts, now.
 ///
 /// `UNIT_SAFE` (top, right, bottom, left) and `UNIT_KEYBOARD` stand in for a
 /// phone's on a desktop, in CSS pixels.
 pub fn measure(window: &dyn Window) -> Measured {
+    // Every host reads its window by this before its page is drawn.
+    unit::scroll::set_read_hand(hand);
     let scale = window.scale_factor();
     let (size, safe) = (window.surface_size(), window.safe_area());
     let height = f64::from(size.height) / scale;
