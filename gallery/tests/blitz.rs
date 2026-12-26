@@ -808,6 +808,27 @@ fn a_button_that_refuses_the_keys_leaves_them_where_they_were() {
     );
 }
 
+/// So does the page's own that refuses them: a Return after it is the
+/// editor's, and does not press it again.
+#[test]
+fn a_pressable_that_refuses_the_keys_leaves_them_where_they_were() {
+    let mut doc = page(1200, 800);
+    let cherry = find(&doc, "[role=option]", "Cherry");
+    click(&mut doc, cherry);
+    let tool = find(&doc, "[role=button]", "Tool");
+    for by in [click, tap] {
+        by(&mut doc, tool);
+        assert_eq!(said(&doc), "Tool pressed.");
+        assert_ne!(doc.inner.borrow().get_focussed_node_id(), Some(tool));
+    }
+    let bold = find(&doc, "button", "Default");
+    click(&mut doc, bold);
+    click(&mut doc, tool);
+    key(&mut doc, Key::Named(NamedKey::Enter));
+    assert_eq!(said(&doc), "Default pressed.", "the button kept the keys");
+    assert!(attr(&doc, tool, "data-unit-focused").is_none());
+}
+
 /// An element of the page's own keeps the box model the page gave it:
 /// unit sets `border-box` on its own elements, not on the host's.
 #[test]

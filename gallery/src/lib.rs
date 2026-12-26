@@ -612,6 +612,9 @@ fn Page(
                         // Drawn as the page's own, and a button to Tab and Return.
                         Pressable { class: "gallery-tile", "aria-label": "A tile",
                                     onpress: move |_| said.set("Tile pressed.".into()), "Tile" }
+                        // The same for a tool over an editor, which keeps its keys.
+                        Pressable { class: "gallery-tile", refuses_keys: true, inline: true, "aria-label": "A tool",
+                                    onpress: move |_| said.set("Tool pressed.".into()), "Tool" }
                         // A toolbar's: Ghost, until pressed.
                         ToggleButton { variant: Variant::Ghost, pressed: pinned(), label: "Pin", icon: paths::BOOKMARK,
                                        onchange: move |v| pinned.set(v) }

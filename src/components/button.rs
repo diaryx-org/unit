@@ -219,6 +219,11 @@ pub fn Pressable(
     /// A `span`, for a press inside a line of text.
     #[props(default)]
     inline: bool,
+    /// Takes no keys: a press leaves them where they were, and Tab passes
+    /// it by. For a tool over a host's own editor, where a Return typed
+    /// after Bold is the text's and not Bold pressed again.
+    #[props(default)]
+    refuses_keys: bool,
     /// The secondary button: the page's own menu for it.
     oncontextmenu: Option<EventHandler<MouseEvent>>,
     /// The mouse held, moved and let go: a press held for a menu.
@@ -238,15 +243,27 @@ pub fn Pressable(
     // Only after a key: a page's own rows and tiles are pressed by the
     // mouse and a finger far more than they are reached by Tab.
     let ring = focus.ring().then_some("true");
-    let tabindex = if disabled { "-1" } else { "0" };
+    let tabindex = if disabled || refuses_keys { "-1" } else { "0" };
     // A role the page gives replaces the button's: an element with two is
     // read by its first.
     let role = (!attributes.iter().any(|a| a.name == "role")).then_some("button");
     let disabled_attr = disabled.then_some("true");
     let onclick = move |e: MouseEvent| {
         e.stop_propagation();
+        if refuses_keys {
+            // Blitz focuses what a click lands on as the click's default
+            // action.
+            e.prevent_default();
+        }
         if !disabled {
             onpress.call(());
+        }
+    };
+    let down = move || {
+        if refuses_keys {
+            focus.press_refused();
+        } else if !disabled {
+            focus.press();
         }
     };
     if inline {
@@ -256,12 +273,17 @@ pub fn Pressable(
                 tabindex,
                 "aria-disabled": disabled_attr,
                 "data-unit-focused": ring,
-                onpointerdown: move |_| if !disabled { focus.press() },
-                onfocus: move |_| focus.dom_focus(),
+                onpointerdown: move |_| down(),
+                onfocus: move |_| if !refuses_keys { focus.dom_focus() },
                 onblur: move |_| focus.dom_blur(),
                 onclick: onclick,
                 oncontextmenu: move |e| if let Some(h) = oncontextmenu { h.call(e) },
-                onmousedown: move |e| if let Some(h) = onmousedown { h.call(e) },
+                onmousedown: move |e: MouseEvent| {
+                    if refuses_keys {
+                        e.prevent_default();
+                    }
+                    if let Some(h) = onmousedown { h.call(e) }
+                },
                 onmousemove: move |e| if let Some(h) = onmousemove { h.call(e) },
                 onmouseup: move |e| if let Some(h) = onmouseup { h.call(e) },
                 ..attributes,
@@ -275,12 +297,17 @@ pub fn Pressable(
                 tabindex,
                 "aria-disabled": disabled_attr,
                 "data-unit-focused": ring,
-                onpointerdown: move |_| if !disabled { focus.press() },
-                onfocus: move |_| focus.dom_focus(),
+                onpointerdown: move |_| down(),
+                onfocus: move |_| if !refuses_keys { focus.dom_focus() },
                 onblur: move |_| focus.dom_blur(),
                 onclick: onclick,
                 oncontextmenu: move |e| if let Some(h) = oncontextmenu { h.call(e) },
-                onmousedown: move |e| if let Some(h) = onmousedown { h.call(e) },
+                onmousedown: move |e: MouseEvent| {
+                    if refuses_keys {
+                        e.prevent_default();
+                    }
+                    if let Some(h) = onmousedown { h.call(e) }
+                },
                 onmousemove: move |e| if let Some(h) = onmousemove { h.call(e) },
                 onmouseup: move |e| if let Some(h) = onmouseup { h.call(e) },
                 ..attributes,

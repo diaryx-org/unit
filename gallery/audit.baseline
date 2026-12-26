@@ -5,7 +5,7 @@
 # `text-contrast dark ... unit-back-label`, `unit-button.unit-link` and
 # `unit-done` are one cause: the dark palette's accent as text on a surface.
 #
-# `keyboard ... Button:Italic` stays by design: refuses_keys leaves the keys
+# `keyboard ... Button:Italic` and `Button:A_tool` stay by design: refuses_keys leaves the keys
 # with a host's editor, as a Mac's toolbar buttons do.
 edge-contrast dark/regular/1200 unit-check-box
 edge-contrast dark/regular/1200 unit-code-cell
@@ -61,11 +61,17 @@ focus-ring dark/touch/390 RadioGroup:Theme
 focus-ring light/regular/1200 RadioGroup:Theme
 focus-ring light/touch/320 RadioGroup:Theme
 focus-ring light/touch/390 RadioGroup:Theme
+keyboard dark/regular/1200 Button:A_tool
 keyboard dark/regular/1200 Button:Italic
+keyboard dark/touch/320 Button:A_tool
 keyboard dark/touch/320 Button:Italic
+keyboard dark/touch/390 Button:A_tool
 keyboard dark/touch/390 Button:Italic
+keyboard light/regular/1200 Button:A_tool
 keyboard light/regular/1200 Button:Italic
+keyboard light/touch/320 Button:A_tool
 keyboard light/touch/320 Button:Italic
+keyboard light/touch/390 Button:A_tool
 keyboard light/touch/390 Button:Italic
 target-size dark/touch/320 Button:Random
 target-size dark/touch/320 RadioButton:Ink
