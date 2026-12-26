@@ -157,6 +157,8 @@ pub mod paths {
     pub const LINK: &str = "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71";
     /// Lucide's `undo-2`.
     pub const UNDO: &str = "M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11";
+    /// Lucide's `redo-2`.
+    pub const REDO: &str = "M15 14l5-5-5-5M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13";
     /// Lucide's `list`.
     pub const LIST: &str = "M3 5h.01M3 12h.01M3 19h.01M8 5h13M8 12h13M8 19h13";
     /// Lucide's `message-circle`.
@@ -224,6 +226,7 @@ pub mod paths {
         ("DOCUMENT", DOCUMENT),
         ("LINK", LINK),
         ("UNDO", UNDO),
+        ("REDO", REDO),
         ("LIST", LIST),
         ("BUBBLE", BUBBLE),
         ("ENVELOPE", ENVELOPE),

@@ -93,6 +93,7 @@ const SYMBOLS: &[(&str, &str)] = &[
     (paths::DOCUMENT, "doc"),
     (paths::LINK, "link"),
     (paths::UNDO, "arrow.uturn.backward"),
+    (paths::REDO, "arrow.uturn.forward"),
     (paths::LIST, "list.bullet"),
     (paths::BUBBLE, "bubble"),
     (paths::ENVELOPE, "envelope"),
