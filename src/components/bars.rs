@@ -14,7 +14,7 @@ use crate::Button;
 use crate::components::button::{Variant, is_press};
 use crate::icon::{Icon, Ink, paths};
 use crate::lens::{DragField, Fit, LensGlass, LensLabel, use_choosing};
-use crate::unit::{Kind, use_focus, use_unit};
+use crate::unit::{Kind, use_focus};
 
 /// A bar along the top: a back button at the left, labelled by where it
 /// goes back to, and with `onforward` a forward button beside it, as a
@@ -33,8 +33,7 @@ pub fn NavBar(
     trailing: Option<Element>,
     #[props(default)] class: String,
 ) -> Element {
-    let unit = use_unit();
-    let (safe, _) = unit.edges();
+    let safe = crate::components::frame::use_safe();
     // A menu one of its buttons opens stands clear of the bar.
     let pane = crate::components::layout::use_pane(true);
     rsx! {
@@ -104,8 +103,7 @@ pub fn TabBar(
     trailing: Option<Element>,
     #[props(default)] class: String,
 ) -> Element {
-    let unit = use_unit();
-    let (safe, _) = unit.edges();
+    let safe = crate::components::frame::use_safe();
     let n = items.len();
     let focus = use_focus(Kind::Widget, move |key, _| {
         let to = match key {

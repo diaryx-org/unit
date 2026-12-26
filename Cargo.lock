@@ -5606,8 +5606,12 @@ dependencies = [
 name = "unit-native"
 version = "0.0.0"
 dependencies = [
+ "blitz-traits",
  "block2 0.6.2",
+ "dioxus",
+ "dioxus-native",
  "dispatch2",
+ "js-sys",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-core-foundation",
@@ -5615,6 +5619,9 @@ dependencies = [
  "objc2-ui-kit 0.3.2",
  "raw-window-handle",
  "unit",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]

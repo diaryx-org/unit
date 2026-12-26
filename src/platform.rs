@@ -26,11 +26,12 @@
 
 use crate::present::Presents;
 use crate::theme::{Accent, Metrics, Motion, Palette, Shape, SwitchSize, Theme, ThumbSize};
+use crate::window::Platform;
 
 /// Everything a page takes from the platform it is on: a theme drawn after
 /// the platform's controls, the accent the user chose, and the platform's
-/// own menus. They are three settings of [`UnitRoot`](crate::UnitRoot)'s, to
-/// be taken together or one at a time:
+/// own menus. [`UnitRoot`](crate::UnitRoot) draws it unless given a theme; its
+/// three settings can be taken one at a time:
 ///
 /// ```ignore
 /// let look = use_hook(Look::platform);
@@ -46,23 +47,27 @@ pub struct Look {
 }
 
 impl Look {
-    /// The look of the platform this was built for: macOS, iOS, or on Linux
-    /// GNOME's. Anywhere else, a browser included, where unit has no theme
-    /// drawn after the platform, it is [`Theme::default`].
+    /// The look of the machine the page is on ([`Platform::detected`]), a
+    /// browser's machine included: macOS's, iOS's, or on Linux GNOME's.
+    /// Anywhere else, where unit has no theme drawn after the platform, it is
+    /// [`Theme::default`]. It is what [`UnitRoot`](crate::UnitRoot) draws
+    /// unless given a theme.
     ///
     /// The accent and the menus are asked of the system, and are the theme's
     /// and unit's own where it gives none: the accent wants the `apple`
     /// feature, and the menus a presenter
     /// ([`Unit::set_presenter`](crate::Unit::set_presenter)).
     pub fn platform() -> Look {
-        let theme = if cfg!(target_os = "macos") {
-            Theme::macos()
-        } else if cfg!(target_os = "ios") {
-            Theme::ios()
-        } else if cfg!(target_os = "linux") {
-            Theme::adwaita()
-        } else {
-            Theme::default()
+        Look::of(Platform::detected())
+    }
+
+    /// The look of `platform`, on whatever machine this is.
+    pub fn of(platform: Platform) -> Look {
+        let theme = match platform {
+            Platform::Mac => Theme::macos(),
+            Platform::Ios => Theme::ios(),
+            Platform::Linux => Theme::adwaita(),
+            Platform::Android | Platform::Windows | Platform::Other => Theme::default(),
         };
         Look {
             theme,

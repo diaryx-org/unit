@@ -74,6 +74,7 @@ pub mod selection;
 mod style;
 pub mod theme;
 mod unit;
+pub mod window;
 pub mod zoom;
 
 pub use actions::{ActionSheet, SheetAction};
@@ -85,6 +86,9 @@ pub use components::choice::{
 pub use components::code_field::CodeField;
 pub use components::collection::{Column, Sort, Table, TableRow, Tile, TileGrid};
 pub use components::file_button::FileButton;
+pub use components::frame::{
+    Dock, DockButton, DockItem, Frame, Sidebar, SidebarButton, ToolGap, Toolbar, use_room,
+};
 pub use components::hold::{Hold, LongPress, use_hold};
 pub use components::layout::{
     Align, Axis, Badge, Callout, Card, Divider, EmptyState, Field, Glass, GlassGroup, Heading,
@@ -114,6 +118,7 @@ pub use unit::{
     Clipboard, Focus, Insets, Keys, Kind, Unit, UnitRoot, next_id, use_focus, use_unit,
     use_unit_provider,
 };
+pub use window::{Layout, Platform, Window};
 pub use zoom::Spot;
 
 /// Everything a page uses, at once.
@@ -121,14 +126,15 @@ pub mod prelude {
     pub use crate::{
         Accent, Accessory, ActionSheet, Align, Answer, Appearance, Axis, Badge, BarItem,
         Breadcrumbs, Button, Callout, Card, Checkbox, Chips, Choice, CodeField, Column,
-        ContextMenu, Density, Dialog, Disclosure, Divider, EmptyState, Entry, Field, FileButton,
-        Glass, GlassGroup, Heading, Icon, Ink, InputKind, Item, Keys, ListBox, LongPress, Look,
-        MenuButton, Modal, MotionSetting, NavBar, Orientation, Photo, PhotoViewer, Pick, Placement,
-        Presents, Pressable, Progress, RadioGroup, Row, ScrollBar, SearchField, Section, Segmented,
-        Select, Selection, SheetAction, Slider, Sort, Spacer, Spot, Stack, Stepper, Swatch,
-        SwatchAction, Swatches, Switch, TabBar, Table, TableRow, Tabs, Text, TextArea, TextField,
-        Theme, Tile, TileGrid, Toast, ToggleButton, Tone, Tree, TreeRow, Unit, UnitRoot, Variant,
-        use_unit,
+        ContextMenu, Density, Dialog, Disclosure, Divider, Dock, DockButton, DockItem, EmptyState,
+        Entry, Field, FileButton, Frame, Glass, GlassGroup, Heading, Icon, Ink, InputKind, Item,
+        Keys, ListBox, LongPress, Look, MenuButton, Modal, MotionSetting, NavBar, Orientation,
+        Photo, PhotoViewer, Pick, Placement, Presents, Pressable, Progress, RadioGroup, Row,
+        ScrollBar, SearchField, Section, Segmented, Select, Selection, SheetAction, Sidebar,
+        SidebarButton, Slider, Sort, Spacer, Spot, Stack, Stepper, Swatch, SwatchAction, Swatches,
+        Switch, TabBar, Table, TableRow, Tabs, Text, TextArea, TextField, Theme, Tile, TileGrid,
+        Toast, ToggleButton, Tone, ToolGap, Toolbar, Tree, TreeRow, Unit, UnitRoot, Variant,
+        use_room, use_unit,
     };
 }
 
@@ -340,7 +346,7 @@ mod tests {
     fn an_icon_is_stroked_in_the_text_colour_or_its_ink() {
         fn Page() -> Element {
             rsx! {
-                UnitRoot { appearance: Appearance::Dark,
+                UnitRoot { theme: Theme::default(), appearance: Appearance::Dark,
                     Icon { d: crate::icon::paths::PLUS }
                     Icon { d: crate::icon::paths::TRASH, ink: Ink::Danger }
                     Icon { d: crate::icon::paths::BOOKMARK, ink: Ink::Accent, filled: true }
@@ -358,7 +364,7 @@ mod tests {
         assert!(html.contains("aria-hidden=\"true\""), "{html}");
         // What a page draws in Rust has the appearance's colours.
         fn Probe() -> Element {
-            rsx! { UnitRoot { appearance: Appearance::Dark, Read {} } }
+            rsx! { UnitRoot { theme: Theme::default(), appearance: Appearance::Dark, Read {} } }
         }
         #[component]
         fn Read() -> Element {
@@ -374,7 +380,7 @@ mod tests {
     #[test]
     fn a_system_accent_is_the_system_s_where_there_is_one() {
         fn Page() -> Element {
-            rsx! { UnitRoot { accent: Accent::System, appearance: Appearance::Light, Read {} } }
+            rsx! { UnitRoot { theme: Theme::default(), accent: Accent::System, appearance: Appearance::Light, Read {} } }
         }
         #[component]
         fn Read() -> Element {

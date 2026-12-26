@@ -110,6 +110,11 @@ pub struct Unit {
     /// The window's safe area, and how far the soft keyboard covers the
     /// page from the bottom: what sheets, dialogs and toasts keep clear of.
     pub(crate) edges: Signal<(Insets, f64)>,
+    /// The window's size, as [`LayerState::viewport`] has it, apart from the
+    /// overlay's state so that reading it is not reading that.
+    pub(crate) size: Signal<(f64, f64)>,
+    /// What the system says of itself ([`Unit::set_system_dark`]).
+    pub(crate) system: Signal<crate::window::System>,
     /// The host's sleep, which times a long press (`hold.rs`).
     pub(crate) timer: CopyValue<Option<crate::components::hold::Sleep>>,
     pub(crate) frames: CopyValue<Option<crate::components::hold::NextFrame>>,
@@ -174,6 +179,8 @@ pub fn use_unit_provider(keys: Keys, activates: bool) -> Unit {
         theme: CopyValue::new(Theme::default()),
         appearance: Signal::new(Appearance::System),
         edges: Signal::new((Insets::default(), 0.0)),
+        size: Signal::new((0.0, 0.0)),
+        system: Signal::new(Default::default()),
         timer: CopyValue::new(None),
         frames: CopyValue::new(None),
         motion: CopyValue::new(MotionSetting::System),
@@ -196,6 +203,10 @@ impl Unit {
         let mut l = self.layer;
         if l.peek().viewport != (width, height) {
             l.write().viewport = (width, height);
+        }
+        let mut size = self.size;
+        if *size.peek() != (width, height) {
+            size.set((width, height));
         }
     }
 
@@ -628,19 +639,22 @@ pub fn UnitRoot(
     #[props(default = Density::detected())]
     density: Density,
     /// Where the accent comes from: the theme's, or the system's where unit
-    /// can read one ([`Accent::System`]).
-    #[props(default)]
-    accent: Accent,
+    /// can read one ([`Accent::System`]). Unless given, the system's with the
+    /// platform's theme, and a theme's own with one that is given.
+    accent: Option<Accent>,
     /// Whether the renderer presses a focused button on Return and Space
     /// itself, as a browser does and Blitz does not.
     #[props(default = cfg!(target_arch = "wasm32"))]
     activates: bool,
-    /// The theme; [`Theme::default`] unless given.
+    /// The theme. Unless given, the one drawn after the platform the page is
+    /// on ([`Look::platform`](crate::Look::platform)), so an app that asks
+    /// for nothing looks as its neighbours do; in a terminal's cells, which
+    /// have no platform's look, [`Theme::default`].
     theme: Option<Theme>,
     /// Who draws a context menu: unit, or the system, where the host has
-    /// given unit what shows one ([`Unit::set_presenter`]).
-    #[props(default)]
-    presents: Presents,
+    /// given unit what shows one ([`Unit::set_presenter`]). Unless given,
+    /// the system with the platform's theme, and unit with one that is given.
+    presents: Option<Presents>,
     /// Whether the page moves: as the system asks, unless the host knows
     /// better ([`MotionSetting`]).
     #[props(default)]
@@ -655,12 +669,29 @@ pub fn UnitRoot(
 ) -> Element {
     let unit = use_unit_provider(keys, activates);
     unit.density.clone().set(density);
+    // The platform's look, where the page asks for none of its own.
+    let look = use_hook(crate::platform::Look::platform);
+    let asked = theme.is_some() || density == Density::Cell;
+    let mut theme = theme.unwrap_or_else(|| if asked { Theme::default() } else { look.theme });
+    let accent = accent.unwrap_or(if asked { Accent::Theme } else { look.accent });
+    let presents = presents.unwrap_or(if asked { Presents::Unit } else { look.presents });
     unit.set_presents(presents);
+    // What the page leaves to the system, and the host knows of it.
+    let told = *unit.system.read();
+    let appearance = match (appearance, told.dark) {
+        (Appearance::System, Some(true)) => Appearance::Dark,
+        (Appearance::System, Some(false)) => Appearance::Light,
+        (chosen, _) => chosen,
+    };
+    let motion = match (motion, told.still) {
+        (MotionSetting::System, Some(true)) => MotionSetting::Reduced,
+        (MotionSetting::System, Some(false)) => MotionSetting::Full,
+        (chosen, _) => chosen,
+    };
     if *unit.motion.peek() != motion {
         unit.motion.clone().set(motion);
     }
     let system = use_system_colours();
-    let mut theme = theme.unwrap_or_default();
     if accent == Accent::System
         && let Some((light, dark)) = system.and_then(|colours| colours())
     {

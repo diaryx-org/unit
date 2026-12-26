@@ -21,7 +21,7 @@ corgi test --workspace                   # the tests, where corgi is installed: 
 ```
 
 The library is at the root, the gallery in `gallery/`, and the system's menus
-in `native/`. `UNIT_THEME=platform UNIT_PRESENTS=system` starts the gallery's
+and window host in `native/`. `UNIT_THEME=platform UNIT_PRESENTS=system` starts the gallery's
 window as the machine's own. It began in
 diaryx-org/leaf, as `crates/unit`, and grew out of leaf's `leaf-dioxus-ui`.
 A consumer takes it by git:
@@ -45,6 +45,7 @@ unit = { git = "https://github.com/diaryx-org/unit", branch = "main" }
 | Browsing | `Breadcrumbs` (the folders down to where the page is), `SearchField` (a magnifier, and a button and Escape to empty it), `EmptyState` (nothing here, and what to do), `PhotoViewer` (one photo over the window, by the arrows, its buttons or a swipe; zoomed as a phone's Photos zooms, by a pinch, a double tap or the wheel with ⌘ or Ctrl, on `unit::zoom`'s model) |
 | Overlays | `Unit::open_dialog` (alerts, confirmations, a prompt), `Unit::open_actions` (an action sheet), `Modal` and its `Sheet` placement (a sheet along the bottom on a phone held upright, with Cancel and Done and dragged down to close, and a card in the middle of a wider window; `BottomSheet` for a sheet everywhere), `Unit::toast` (until dismissed, or for as long as it `lasts`) |
 | Gestures | `LongPress` and `use_hold`: a finger held still, timed by the host's sleep (`Unit::set_timer`) |
+| Frame | `Frame`: a `Sidebar` beside the page where the window has room for one and a `Dock` (or a `TabBar`) along the bottom where it has not, a bar along the top, a short `Toolbar` over the keyboard, and the page under them, clear of the bars, the safe area and the keyboard. Flat bars under a pointer, the theme's under a finger. `SidebarButton`, `DockItem`, `DockButton`, `Toolbar` and `ToolGap`; `use_room` for a page that draws itself |
 | Layout | `Stack`, `Spacer`, `Card`, `Glass` (a pane the page shows through, frosted, its rim bending what is under it where Blitz draws that; one that `lights` is lit while it is pressed) and `GlassGroup` (panes that flow into one another as they near, there too), `Divider`, `Field` (a form's row), `Heading`, `Text`, `Badge`, `Progress`, `Callout` |
 | Theme | `Theme`: a light and a dark `Palette`, a pointer's and a finger's `Metrics` (corners among them), a `Shape` (edges, pills, shadows, how a menu's rows sit, what glass does to the page under it), and a text and a heading font, written as CSS custom properties; `Appearance`, `Density` (the device's own unless given: a finger's sizes where a finger points) and `Accent` on the root. Four are unit's own: `Theme::default()` (Unit), `Theme::soft()` (Diaryx's: warm, round, faces by fill, on a spring), `Theme::sharp()` (square and ruled) and `Theme::glass()` (unit's own with what floats made of glass: menus, dialogs, sheets and toasts frosted panes the page shows through, the bars panes that float over it, and what appears pouring out on a spring measured from a phone's own menus; `with_glass()` gives any theme the same floats and bars); the gallery switches between them, and `?theme=soft` opens it in one. Three more are drawn after a platform's own controls, on any platform: `Theme::macos()`, `Theme::ios()` (after [UiUi](https://github.com/ktiays/UiUi)'s record of iOS 26) and `Theme::adwaita()` (libadwaita's). A theme's `Motion` times its changes: a switch's knob sliding, a hover easing, a menu, dialog, sheet or toast growing in and fading out; where floats are glass, what marks the choice in a `Switch`, `Slider`, `Segmented` or `TabBar` lifts into a lens as it is pressed, which bends what it passes over, is dragged, and settles on springs; `MotionSetting` on the root keeps a page still where the system or the host asks, and a terminal's cells never move |
 
@@ -84,14 +85,21 @@ chose.
 
 ### Looking like the platform
 
-`Look::platform()` is a theme, an accent and a choice of menus for the
-machine the page was built for: macOS's, iOS's, or on Linux GNOME's, and
-unit's own anywhere else. They are three props of `UnitRoot`, to take
-together or one at a time:
+A page that asks for no theme has `Look::platform()`: a theme, an accent and
+a choice of menus for the machine it is on, a browser's machine included.
+macOS's, iOS's (glass, on a phone), or on Linux GNOME's, and unit's own
+anywhere else. A root given a `theme` has that theme's accent and unit's menus
+unless told otherwise. A page rendered on a server is on the server's machine
+and not its reader's: give its root a theme.
 
-```rust
-let look = use_hook(Look::platform);
-rsx! { UnitRoot { theme: look.theme, accent: look.accent, presents: look.presents, /* … */ } }
+Three things are asked apart, since an iPad is iOS, touched, and as wide as a
+desktop's window (`unit::window`): `Platform::detected()` chooses the look,
+`Density::detected()` the sizes, and `Window::layout()`, by the room there is,
+a sidebar or a dock. On a desktop the environment stands in for a device, for
+any app on unit:
+
+```sh
+UNIT_PLATFORM=ios UNIT_SAFE=59,0,34,0 cargo run -p unit-gallery --example framed   # and UNIT_KEYBOARD=336, UNIT_DENSITY=regular
 ```
 
 The theme is a resemblance, drawn by unit. `presents: Presents::System` asks
@@ -120,7 +128,17 @@ unit = { git = "https://github.com/diaryx-org/unit", branch = "main", features =
 
 A browser tells unit what it needs. Blitz passes on none of it, so a host
 drawing with Blitz (dioxus-native, an app of its own) tells unit itself, on
-**every** platform it runs on, not only the one it was first written for:
+**every** platform it runs on. `unit-native` is that host. An app launched by
+dioxus-native mounts it first under its root, and gives unit nothing else but
+its clipboard:
+
+```rust
+rsx! { UnitRoot { unit_native::Host {} /* the page */ } }
+```
+
+An app with an event loop of its own calls `unit_native::equip` for each page,
+and `unit_native::measure(&window).tell(unit)` when its window changes and
+when `unit_native::watch` says the keyboard has moved. What either tells:
 
 | Call | When | Without it |
 |---|---|---|
@@ -130,10 +148,10 @@ drawing with Blitz (dioxus-native, an app of its own) tells unit itself, on
 | `Unit::set_insets(safe)` | on a phone, at start and whenever the safe area changes | sheets, bars, dialogs, toasts and the photo viewer run under the status bar and the home indicator |
 | `Unit::set_keyboard(h)` | on a phone, as the soft keyboard rises and falls | a sheet and a toast are covered by the keyboard |
 | `Unit::set_presenter(unit_native::presenter(&window))` | at start, on a Mac and an iPhone, for a page that asks for `Presents::System` | the page's context menus are unit's |
-| `appearance: Light` or `Dark` on `UnitRoot` | where the host knows the system's appearance | the styles follow the colour scheme Blitz is given, but what is coloured from Rust (`Unit::ink`) reads `System` as light |
+| `Unit::set_system_dark(dark)` | at start, and as the system changes, where the page's appearance is the system's | on iOS, which winit does not ask, the page is light; elsewhere the styles follow the colour scheme Blitz is given, but what is coloured from Rust (`Unit::ink`, `Unit::dark`) is light |
+| `Unit::set_system_still(still)` | likewise, for less motion | Blitz moves whatever the system asks |
 
-The gallery's `WindowSize` (`gallery/src/lib.rs`) does the first, and gives
-the frames and the presenter, for dioxus-native's window.
+A page reads the window back with `Unit::window()`.
 
 ## Why it is built the way it is
 

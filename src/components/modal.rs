@@ -43,13 +43,7 @@ pub enum Placement {
     BottomSheet,
 }
 
-/// The width below which a window is a phone's and a [`Placement::Sheet`]
-/// sits along its bottom, in CSS pixels.
-pub const COMPACT: f64 = 720.0;
-
-/// The height below which a touch screen wider than it is tall is a phone
-/// held sideways, in CSS pixels.
-pub const SHORT: f64 = 500.0;
+pub use crate::window::{SHORT, WIDE as COMPACT};
 
 /// Whether a [`Placement::Sheet`] sits along the bottom of a window
 /// `viewport` (width, height) at `density`: below [`COMPACT`] wide, unless

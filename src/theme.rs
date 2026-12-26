@@ -747,7 +747,7 @@ impl Shape {
         self.float_filter != "none" && self.glass_filter != "none"
     }
 
-    fn entries(&self) -> [(&'static str, String); 26] {
+    fn entries(&self) -> [(&'static str, String); 27] {
         let px = |v: f64| format!("{v}px");
         [
             ("edge", px(self.edge)),
@@ -769,6 +769,8 @@ impl Shape {
             ("float-line", self.float_line.to_string()),
             ("float-filter", self.float_filter.to_string()),
             ("float-lens", self.float_lens.to_string()),
+            // A bar's own, so that a frame can draw one flat (`Frame`).
+            ("bar-lens", self.float_lens.to_string()),
             ("bar", self.bar.to_string()),
             ("bar-filter", self.bar_filter.to_string()),
             ("bar-inset", px(self.bar_inset)),
@@ -984,7 +986,8 @@ impl Density {
     /// points at it is a finger, [`Density::Regular`] where it is a mouse or
     /// a trackpad. In a browser (a page the browser draws, or one Blitz draws
     /// in a canvas) that is the device's own answer, its `pointer: coarse`;
-    /// in a window it is the platform, a phone's and a tablet's being touch.
+    /// in a window it is the platform, a phone's and a tablet's being touch,
+    /// or the environment's `UNIT_DENSITY` (touch, regular).
     /// It is what [`UnitRoot`](crate::UnitRoot) draws at unless told, and
     /// never [`Density::Cell`], which only a host that draws cells asks for.
     pub fn detected() -> Density {
@@ -1007,10 +1010,14 @@ impl Density {
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
-            if cfg!(any(target_os = "ios", target_os = "android")) {
-                Density::Touch
-            } else {
-                Density::Regular
+            use crate::window::Platform;
+            match std::env::var("UNIT_DENSITY").as_deref() {
+                Ok("touch") => Density::Touch,
+                Ok("regular") => Density::Regular,
+                _ if matches!(Platform::detected(), Platform::Ios | Platform::Android) => {
+                    Density::Touch
+                }
+                _ => Density::Regular,
             }
         }
     }

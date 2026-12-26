@@ -13,13 +13,18 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_se
 use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
     NSControlStateValueOff, NSControlStateValueOn, NSEventModifierFlags, NSImage, NSMenu,
-    NSMenuItem, NSView,
+    NSMenuItem, NSView, NSWorkspace,
 };
 use objc2_foundation::{NSObject, NSObjectProtocol, NSPoint, NSString};
 use raw_window_handle::RawWindowHandle;
 use unit::{Appearance, Entry, Item, Presenter, Reply, SystemMenu};
 
 use crate::translate;
+
+/// Whether Reduce Motion is on.
+pub(crate) fn still() -> Option<bool> {
+    Some(NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion())
+}
 
 pub(crate) struct Menus {
     view: Retained<NSView>,

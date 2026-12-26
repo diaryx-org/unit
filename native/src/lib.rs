@@ -1,4 +1,12 @@
-//! The system's own menus for a page of [unit](mod@unit)'s components.
+//! What the window a page of [unit](mod@unit)'s components is in gives it:
+//! the window's facts, told to unit as they change ([`Host`]), and the
+//! system's own menus.
+//!
+//! ```ignore
+//! rsx! { UnitRoot { unit_native::Host {} /* the page */ } }
+//! ```
+//!
+//! # The system's menus
 //!
 //! unit draws its menus itself unless the page asks for the system's
 //! ([`unit::Presents::System`]), and then asks its host for them. This is
@@ -31,6 +39,9 @@ use std::rc::Rc;
 use raw_window_handle::HasWindowHandle;
 use unit::Presenter;
 
+#[cfg(target_arch = "wasm32")]
+mod browser;
+mod host;
 #[cfg(target_os = "ios")]
 mod ios;
 #[cfg(target_os = "macos")]
@@ -38,6 +49,12 @@ mod macos;
 // What only one of the two uses is unused on the other, and on neither.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod translate;
+#[cfg(target_os = "ios")]
+mod uikit;
+
+pub use host::{
+    Edges, Host, Measured, ReadEdges, Watch, equip, keyboard_top, measure, sleep, watch,
+};
 
 /// What shows the system's menus over `window`, for
 /// [`Unit::set_presenter`](unit::Unit::set_presenter): `None` where this

@@ -476,7 +476,7 @@ pub const CSS: &str = r#"
                margin: var(--unit-bar-inset);
                margin-top: calc(var(--unit-bar-inset) + var(--unit-safe-top) * (1 - var(--unit-bar-fills))); border-radius: var(--unit-bar-radius); box-shadow: var(--unit-bar-shadow);
                -webkit-backdrop-filter: var(--unit-bar-filter); backdrop-filter: var(--unit-bar-filter);
-               --blitz-glass: var(--unit-float-lens); }
+               --blitz-glass: var(--unit-bar-lens); }
 .unit-navbar-row { display: flex; align-items: center; min-height: 44px; }
 /* The sides share what the title leaves them, so a title between equal
    sides is centred; neither gives way below what it holds, so the title
@@ -508,7 +508,7 @@ pub const CSS: &str = r#"
                     background: var(--unit-bar); border-top: var(--unit-bar-edge) solid var(--unit-separator);
                     border-radius: var(--unit-bar-radius); box-shadow: var(--unit-bar-shadow);
                     -webkit-backdrop-filter: var(--unit-bar-filter); backdrop-filter: var(--unit-bar-filter);
-                    --blitz-glass: var(--unit-float-lens); }
+                    --blitz-glass: var(--unit-bar-lens); }
 .unit-tabbar-tabs { display: flex; position: relative; flex: 1; min-width: 0; touch-action: none; }
 .unit-tabbar-trailing { display: flex; position: relative; align-items: center; flex: none; padding: 0 12px; }
 .unit-tabbar-item { display: flex; position: relative; flex: 1 1 0; min-height: 49px; color: var(--unit-dim); }
@@ -528,6 +528,65 @@ pub const CSS: &str = r#"
 .unit-tree-lead { display: flex; align-items: center; flex: none; }
 .unit-tree-detail { flex: none; color: var(--unit-dim); font-size: 0.85em; padding-right: 6px; }
 .unit-tree-row.on .unit-tree-detail { color: inherit; opacity: 0.8; }
+
+/* A window's frame: a sidebar beside the page, and bars over it. */
+.unit-frame { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: var(--unit-bg); }
+.unit-frame-page { position: absolute; top: 0; right: 0; bottom: 0; }
+.unit-frame-scroll { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow-x: hidden; overflow-y: auto; }
+.unit-frame-top { position: absolute; left: 0; top: 0; right: 0; z-index: 3; }
+.unit-frame-foot { position: absolute; left: 0; right: 0; z-index: 3; }
+.unit-frame-dock { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; }
+.unit-frame-side { position: absolute; left: 0; top: 0; bottom: 0; z-index: 4; }
+/* Under a pointer, and in a theme with no glass, a bar is part of the
+   window: opaque, edge to edge, and ruled off. */
+.unit-frame-flat { --unit-bar: var(--unit-bg); --unit-bar-inset: 0px; --unit-bar-fills: 1; --unit-bar-edge: 1px;
+                   --unit-bar-radius: 0px; --unit-bar-shadow: none; --unit-bar-filter: none; --unit-bar-lens: none; }
+/* A phone held sideways: a dock no wider than it is upright. */
+.unit-frame-sideways .unit-frame-dock { display: flex; justify-content: center; }
+.unit-frame-sideways .unit-frame-dock > * { flex: 0 1 480px; }
+.unit-sidebar { position: absolute; left: 0; top: 0; right: 0; bottom: 0; box-sizing: border-box; display: flex;
+                flex-direction: column; background: var(--unit-bg); border-right: 1px solid var(--unit-separator); }
+.unit-sidebar-head { flex: none; padding: 7px 8px; }
+.unit-sidebar-list { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 4px 8px 16px; }
+.unit-sidebar-foot { flex: none; padding: 8px; border-top: 1px solid var(--unit-separator); }
+.unit-sidebar .unit-row { border-radius: var(--unit-radius); }
+.unit-sidebar .unit-row[aria-current="page"] { background: var(--unit-control); }
+.unit-dock { display: flex; align-items: center; gap: 10px; box-sizing: border-box; position: relative;
+             margin: var(--unit-bar-inset); margin-bottom: calc(var(--unit-bar-inset) + var(--unit-safe-bottom)); }
+.unit-dock-items { flex: 1; min-width: 0; height: 54px; box-sizing: border-box; display: flex; align-items: center;
+                   padding: 0 6px; background: var(--unit-bar); border-radius: var(--unit-bar-radius);
+                   box-shadow: var(--unit-bar-shadow);
+                   -webkit-backdrop-filter: var(--unit-bar-filter); backdrop-filter: var(--unit-bar-filter);
+                   --blitz-glass: var(--unit-bar-lens); }
+.unit-dock-item { flex: 1 1 0; min-width: 0; height: 54px; display: flex; align-items: center; justify-content: center;
+                  border-radius: var(--unit-bar-radius); cursor: pointer; }
+.unit-dock-item:hover { background: var(--unit-control-hover); }
+.unit-dock-button { flex: none; width: 54px; height: 54px; border-radius: 27px; display: flex; align-items: center;
+                    justify-content: center; cursor: pointer; background: var(--unit-accent); }
+.unit-dock-button:hover { opacity: 0.88; }
+/* Edge to edge, the dock is one bar with the button in it. */
+.unit-frame-flat .unit-dock { margin: 0; padding-bottom: var(--unit-safe-bottom); background: var(--unit-bar);
+                              border-top: 1px solid var(--unit-separator); }
+.unit-frame-flat .unit-dock-button { width: 44px; height: 44px; margin-right: 8px; }
+.unit-toolbar { box-sizing: border-box; background: var(--unit-bar); border-bottom: var(--unit-bar-edge) solid var(--unit-separator);
+                padding-top: calc(var(--unit-safe-top) * var(--unit-bar-fills));
+                margin: var(--unit-bar-inset);
+                margin-top: calc(var(--unit-bar-inset) + var(--unit-safe-top) * (1 - var(--unit-bar-fills)));
+                border-radius: var(--unit-bar-radius); box-shadow: var(--unit-bar-shadow); white-space: nowrap;
+                -webkit-backdrop-filter: var(--unit-bar-filter); backdrop-filter: var(--unit-bar-filter);
+                --blitz-glass: var(--unit-bar-lens); }
+/* Along the foot the safe area is under what it stands on. */
+.unit-frame-foot .unit-toolbar { padding-top: 0; margin-top: var(--unit-bar-inset); border-bottom: none;
+                                 border-top: var(--unit-bar-edge) solid var(--unit-separator); }
+.unit-toolbar-row { display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 8px; box-sizing: border-box; }
+.unit-toolbar-tools { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 2px; overflow: hidden; }
+.unit-toolbar-end { flex: none; display: flex; align-items: center; gap: 2px; }
+.unit-toolbar-gap { flex: none; width: 10px; }
+.unit-toolbar .unit-button { flex: none; padding: 0 8px; background: transparent; border-color: transparent; box-shadow: none; }
+.unit-toolbar .unit-button.unit-icon { padding: 0; }
+.unit-toolbar .unit-button:hover:where(:not([disabled])) { background: var(--unit-control-hover); }
+.unit-toolbar .unit-button[aria-pressed="true"] { background: var(--unit-control); color: var(--unit-accent); }
+[data-density="touch"] .unit-toolbar-tools { overflow-x: auto; }
 
 /* A modal of the page's own */
 .unit-modal-place { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 90;

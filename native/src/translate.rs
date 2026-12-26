@@ -71,6 +71,8 @@ const SYMBOLS: &[(&str, &str)] = &[
     (paths::CHECK, "checkmark"),
     (paths::CLOSE, "xmark"),
     (paths::PLUS, "plus"),
+    (paths::SIDEBAR, "sidebar.left"),
+    (paths::SIDEBAR, "sidebar.left"),
     (paths::MORE, "ellipsis"),
     (paths::SEARCH, "magnifyingglass"),
     (paths::TRASH, "trash"),

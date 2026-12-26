@@ -6,6 +6,8 @@ use unit::Insets;
 use unit::icon::paths;
 use unit::prelude::*;
 
+pub mod framed;
+
 /// Ids of the menus' items.
 const CUT: usize = 1;
 const COPY: usize = 2;
@@ -231,17 +233,8 @@ fn Sized(size: Option<(f64, f64)>) -> Element {
     #[cfg(all(feature = "native", target_arch = "wasm32"))]
     return rsx! { CanvasWindow {} };
     #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
-    {
-        let window = use_hook(|| {
-            dioxus::core::try_consume_context::<
-                std::sync::Arc<dyn dioxus_native::winit::window::Window>,
-            >()
-        });
-        if window.is_some() {
-            return rsx! { WindowSize {} };
-        }
-    }
-    #[cfg(not(all(feature = "native", target_arch = "wasm32")))]
+    return rsx! { unit_native::Host {} };
+    #[cfg(not(feature = "native"))]
     return rsx! {};
 }
 
@@ -293,70 +286,6 @@ fn CanvasWindow() -> Element {
         unit.set_frames(move || Box::pin(blitz_traits::shell::next_frame(&*shell)));
     });
     rsx! {}
-}
-
-/// The window's size, now and as it is resized, and its frames, given to unit.
-#[cfg(all(feature = "native", not(target_arch = "wasm32")))]
-#[component]
-fn WindowSize() -> Element {
-    let unit = use_unit();
-    let window = dioxus_native::use_window();
-    let logical = move |w: &dyn dioxus_native::winit::window::Window| {
-        let s = w.surface_size().to_logical::<f64>(w.scale_factor());
-        (s.width, s.height)
-    };
-    use_hook(|| {
-        let (w, h) = logical(window.as_ref());
-        unit.set_viewport(w, h);
-        unit.set_presenter(unit_native::presenter(&*window));
-        let shell = consume_context::<std::sync::Arc<dyn blitz_traits::shell::ShellProvider>>();
-        unit.set_frames(move || Box::pin(blitz_traits::shell::next_frame(&*shell)));
-    });
-    let resized = window.clone();
-    dioxus_native::use_window_event(move |event, _| {
-        if let dioxus_native::winit::event::WindowEvent::SurfaceResized(_)
-        | dioxus_native::winit::event::WindowEvent::ScaleFactorChanged { .. } = event
-        {
-            let (w, h) = logical(resized.as_ref());
-            unit.set_viewport(w, h);
-        }
-    });
-    rsx! {}
-}
-
-/// A sleep on a thread of its own, for a long press while the finger is
-/// still down: the gallery has no runtime of its own to time it with. With
-/// UNIT_NO_TIMER set, the page has none, and a hold fires on the release.
-#[cfg(not(target_arch = "wasm32"))]
-fn thread_sleep(
-    d: std::time::Duration,
-) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()>>> {
-    use std::sync::{Arc, Mutex};
-    use std::task::{Poll, Waker};
-    struct Sleep(Arc<Mutex<(bool, Option<Waker>)>>);
-    impl std::future::Future for Sleep {
-        type Output = ();
-        fn poll(self: std::pin::Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> Poll<()> {
-            let mut s = self.0.lock().unwrap();
-            if s.0 {
-                Poll::Ready(())
-            } else {
-                s.1 = Some(cx.waker().clone());
-                Poll::Pending
-            }
-        }
-    }
-    let state = Arc::new(Mutex::new((false, None::<Waker>)));
-    let s = state.clone();
-    std::thread::spawn(move || {
-        std::thread::sleep(d);
-        let mut s = s.lock().unwrap();
-        s.0 = true;
-        if let Some(w) = s.1.take() {
-            w.wake();
-        }
-    });
-    Box::pin(Sleep(state))
 }
 
 /// How many of [`Theme::all`] are unit's own, before those drawn after a
@@ -412,14 +341,18 @@ fn Page(
     presents: Signal<Presents>,
 ) -> Element {
     let unit = use_unit();
-    #[cfg(not(target_arch = "wasm32"))]
+    // For a long press while the finger is still down. With UNIT_NO_TIMER set
+    // the page has none, and a hold fires on the release.
+    #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
     use_hook(move || {
         if std::env::var_os("UNIT_NO_TIMER").is_none() {
-            unit.set_timer(thread_sleep);
+            unit.set_timer(unit_native::sleep);
         }
     });
     let mut said = use_signal(|| String::from("Nothing yet."));
     let mut bold = use_signal(|| false);
+    let mut strong = use_signal(|| false);
+    let mut folded = use_signal(|| false);
     let mut italic = use_signal(|| false);
     let mut spelling = use_signal(|| true);
     let mut wrap = use_signal(|| false);
@@ -916,6 +849,51 @@ fn Page(
                         }
                         TreeRow { label: "Archive", selected: folder() == "Archive",
                                   onpress: move |_| folder.set("Archive".into()) }
+                    }
+                }
+                Card { title: "Frame", class: "gallery-wide",
+                    div { class: "gallery-scene",
+                        Frame { folded: folded(),
+                            sidebar: rsx! {
+                                Sidebar { label: "A library",
+                                    header: rsx! { SidebarButton { folded: false, onfold: move |f| folded.set(f) } },
+                                    footer: rsx! { Text { dim: true, "The month" } },
+                                    Row { title: "Shelf", icon: paths::LIBRARY,
+                                          onpress: move |_| said.set("Shelf pressed.".into()) }
+                                    Row { title: "Bookmarks", icon: paths::BOOKMARK,
+                                          onpress: move |_| said.set("Bookmarks pressed.".into()) }
+                                }
+                            },
+                            top: rsx! {
+                                Toolbar { label: "Tools",
+                                    start: folded().then(|| rsx! { SidebarButton { folded: true, onfold: move |f| folded.set(f) } }),
+                                    end: rsx! {
+                                        Button { icon: paths::MORE, class: "unit-icon", label: "More tools",
+                                                 onpress: move |_| said.set("More tools pressed.".into()) }
+                                    },
+                                    ToggleButton { label: "Strong", pressed: strong(), onchange: move |v| strong.set(v), "B" }
+                                    ToolGap {}
+                                    Button { onpress: move |_| said.set("Lists pressed.".into()), "Lists" }
+                                }
+                            },
+                            Section { title: "Beside a sidebar, or over a dock",
+                                for name in ["Harbour", "Lighthouse", "Ferry", "Breakwater", "Mooring"] {
+                                    Row { key: "{name}", title: name }
+                                }
+                            }
+                        }
+                    }
+                    Dock { label: "A dock",
+                        trailing: rsx! {
+                            DockButton { label: "Add a page", icon: paths::PLUS,
+                                         onpress: move |_| said.set("Add a page pressed.".into()) }
+                        },
+                        DockItem { label: "The shelf", icon: paths::LIBRARY, on: true,
+                                   onpress: move |_| said.set("The shelf pressed.".into()) }
+                        DockItem { label: "Marked pages", icon: paths::BOOKMARK,
+                                   onpress: move |_| said.set("Marked pages pressed.".into()) }
+                        DockItem { label: "Find a page", icon: paths::SEARCH,
+                                   onpress: move |_| said.set("Find a page pressed.".into()) }
                     }
                 }
                 Card { title: "Glass", class: "gallery-wide",

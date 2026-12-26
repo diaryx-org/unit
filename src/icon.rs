@@ -114,6 +114,9 @@ pub mod paths {
     pub const CLOSE: &str = "M18 6 6 18M6 6l12 12";
     /// Lucide's `plus`.
     pub const PLUS: &str = "M5 12h14M12 5v14";
+    /// Lucide's `panel-left`: a window with a column down its left.
+    pub const SIDEBAR: &str =
+        "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2V5a2 2 0 0 1 2 -2zM9 3v18";
     /// Lucide's `ellipsis`.
     pub const MORE: &str = "M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0";
     /// Lucide's `search`.
@@ -200,6 +203,7 @@ pub mod paths {
         ("CHECK", CHECK),
         ("CLOSE", CLOSE),
         ("PLUS", PLUS),
+        ("SIDEBAR", SIDEBAR),
         ("MORE", MORE),
         ("SEARCH", SEARCH),
         ("TRASH", TRASH),

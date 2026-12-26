@@ -1,20 +1,30 @@
-# The system's own menus for a page of unit's components: an `NSMenu` on a
-# Mac, a `UIMenu` on an iPhone, given to unit by the host whose window the
-# page is in (`Unit::set_presenter`). A crate of its own, so that unit needs
-# only Dioxus and has no window.
-#
-# On any other platform there is no presenter, and unit draws every menu.
+# What a window gives a page of unit's components and winit, Blitz or the
+# browser does not: the window's facts told to unit as they change (the safe
+# area, the soft keyboard, dark, less motion), and the system's own menus, an
+# `NSMenu` on a Mac and a `UIMenu` on an iPhone. A crate of its own, so that
+# unit needs only Dioxus and has no window.
 [package]
 name = "unit-native"
 version = "0.0.0"
 edition = "2024"
-description = "The system's own menus for unit, on a Mac and an iPhone."
+description = "The window host for unit: its size, safe area and keyboard, and the system's menus."
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/diaryx-org/unit"
 publish = false
 
 [dependencies]
 unit = { path = ".." }
+dioxus = { version = "0.8.0-alpha.4", default-features = false, features = [
+    "macro",
+    "html",
+    "signals",
+    "hooks",
+] }
+# The window a page is in, its events and its frames. It builds with no
+# renderer named, so this names the one every app on unit draws with; the rest
+# of the features are the app's.
+dioxus-native = { version = "0.8.0-alpha.4", default-features = false, features = ["vello-gpu"] }
+blitz-traits = "=0.3.0-beta.6"
 raw-window-handle = "0.6"
 
 # The versions winit and wgpu already bring, so a Blitz window builds them once.
@@ -23,10 +33,12 @@ block2 = "0.6"
 objc2 = "0.6"
 
 [target.'cfg(target_os = "macos")'.dependencies]
+# The accent the person chose (`Accent::System`).
+unit = { path = "..", features = ["apple"] }
 dispatch2 = "0.3"
 objc2-app-kit = { version = "0.3", default-features = false, features = [
-    "std", "objc2-core-foundation", "NSAppearance", "NSCell", "NSControl", "NSEvent", "NSImage",
-    "NSMenu", "NSMenuItem", "NSResponder", "NSView", "NSWindow",
+    "std", "objc2-core-foundation", "NSAccessibility", "NSAppearance", "NSCell", "NSControl", "NSEvent", "NSImage",
+    "NSMenu", "NSMenuItem", "NSResponder", "NSView", "NSWindow", "NSWorkspace",
 ] }
 objc2-foundation = { version = "0.3", default-features = false, features = [
     "std", "objc2-core-foundation", "NSGeometry", "NSObject", "NSString",
@@ -35,10 +47,19 @@ objc2-foundation = { version = "0.3", default-features = false, features = [
 [target.'cfg(target_os = "ios")'.dependencies]
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "objc2", "CFCGTypes"] }
 objc2-foundation = { version = "0.3", default-features = false, features = [
-    "std", "NSArray", "NSObject", "NSString",
+    "std", "block2", "NSArray", "NSDictionary", "NSNotification", "NSObject", "NSOperation", "NSString",
 ] }
 objc2-ui-kit = { version = "0.3", default-features = false, features = [
     "std", "block2", "objc2-core-foundation", "UIAction", "UIButton", "UICommand", "UIContextMenuConfiguration",
     "UIContextMenuInteraction", "UIControl", "UIImage", "UIInterface", "UIMenu", "UIMenuElement",
     "UIResponder", "UIView", "UIWindow",
+] }
+
+# In a browser, the page is a canvas Blitz draws in.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = [
+    "CssStyleDeclaration", "Document", "Element", "HtmlElement", "MediaQueryList", "VisualViewport", "Window",
 ] }
