@@ -11,8 +11,8 @@ use dioxus::prelude::*;
 
 use crate::icon::{Icon, paths};
 use crate::lens::{
-    DragField, Fit, LensFace, LensGlass, LensLabel, SLOP, Sizes, primary, pulled, use_choosing,
-    use_lens,
+    DragField, Fit, LensFace, LensGlass, LensLabel, SLOP, Sizes, hold_page, primary, pulled,
+    use_choosing, use_lens,
 };
 use crate::theme::SwitchSize;
 use crate::unit::{Kind, next_id, use_focus, use_unit};
@@ -159,6 +159,7 @@ pub fn Switch(
                     side.set(Some(to));
                 }
             },
+            ontouchmove: move |e: TouchEvent| hold_page(*dragging.peek(), &e),
             onpointerup: move |_| end(true),
             onpointercancel: move |_| end(false),
             onpointerleave: move |_| end(false),
@@ -332,6 +333,7 @@ pub fn Segmented(
                 }
             },
             onpointermove: move |e: PointerEvent| choosing.moved(&e, selected, |i| onchange.call(i)),
+            ontouchmove: move |e: TouchEvent| choosing.touched(&e),
             onpointerup: move |_| choosing.up(selected, |i| onchange.call(i)),
             onpointercancel: move |_| choosing.cancel(selected),
             onpointerleave: move |_| choosing.cancel(selected),

@@ -825,8 +825,18 @@ pub const CSS: &str = r#"
    a menu, and on iOS Safari would otherwise select the words under it and
    show the system's callout. */
 .unit-hold, .unit-context, .unit-tile, .unit-tr, .unit-slider, .unit-switch, .unit-segmented,
-.unit-chip, .unit-button, .unit-stepper {
+.unit-chip, .unit-button, .unit-stepper,
+/* Nor are the words on a control, a bar or a menu, or the names of things. A
+   dialog's message, a toast's, a note and a page's own words still are. */
+.unit-check, .unit-radio, .unit-swatches, .unit-listbox, .unit-tablist, .unit-crumbs, .unit-disclosure-title,
+.unit-row.press, .unit-tree-row, .unit-thead, .unit-tilegrid-heading,
+.unit-navbar, .unit-tabbar, .unit-toolbar, .unit-dock, .unit-modal-head, .unit-viewer-bar,
+.unit-menu, .unit-actions-place, .unit-dialog-title,
+.unit-section-title, .unit-card-title, .unit-form-label, .unit-field-label, .unit-badge {
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* A field in one of them is still for writing in: Safari's takes no typing
+   where it inherits that. */
+.unit-root input, .unit-root textarea { -webkit-user-select: text; user-select: text; }
 
 /* Motion: every duration and curve is the theme's (`Motion`), and 0 where
    the page asks for less motion or is drawn in a terminal's cells, so

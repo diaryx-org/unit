@@ -418,12 +418,12 @@ impl Drawn {
         };
         // A browser's: a bead with a little of its own light in it, lit at
         // the top left and opposite, in a dark hairline that shows it on
-        // white, over colours a little stronger than the page's.
+        // white. No backdrop filter: Safari leaves the layer of one that
+        // moves this fast behind, as a ghost of the lens.
         format!(
             "--blitz-glass: {material} var(--unit-glass-scheme) {up:.3}; opacity: {:.3}; \
              background: linear-gradient(160deg, rgba(255, 255, 255, {:.3}), \
              rgba(255, 255, 255, {:.3}) 55%, rgba(255, 255, 255, {:.3})); \
-             -webkit-backdrop-filter: saturate({sat:.3}); backdrop-filter: saturate({sat:.3}); \
              box-shadow: inset 1.5px 1.5px 1.5px -0.5px rgba(255, 255, 255, {:.3}), \
              inset -1.5px -1.5px 1.5px -0.5px rgba(255, 255, 255, {:.3}), \
              inset 0 0 6px rgba(255, 255, 255, {:.3}), \
@@ -442,10 +442,18 @@ impl Drawn {
             0.12 * up,
             0.3 * up,
             0.16 * up,
-            sat = 1.0 + 0.3 * up,
         )
     }
 }
+
+/// The box of a lens that is down, and nothing drawn in it. Said and not left
+/// out: dioxus-web keeps each property of an element's last style that its
+/// next does not name, so an empty style there undoes nothing.
+const DOWN: &str =
+    "width: 1px; height: 1px; margin-top: 0; border-radius: 0; transform: none; opacity: 0;";
+
+/// What else its glass has.
+const CLEAR: &str = "--blitz-glass: none; background: none; box-shadow: none;";
 
 /// One control's lens, for the control to lift, send and let go.
 #[derive(Clone, Copy, PartialEq)]
@@ -603,7 +611,7 @@ pub(crate) fn LensFace(lens: Lens, class: &'static str) -> Element {
     let lit = if style.is_some() { " lit" } else { "" };
     rsx! {
         div { class: "unit-lens-face {class}{lit}", "aria-hidden": "true",
-              style: style.unwrap_or_default() }
+              style: style.unwrap_or_else(|| DOWN.to_string()) }
     }
 }
 
@@ -616,7 +624,8 @@ pub(crate) fn LensGlass(lens: Lens) -> Element {
     });
     let lit = if style.is_some() { " lit" } else { "" };
     rsx! {
-        div { class: "unit-lens{lit}", "aria-hidden": "true", style: style.unwrap_or_default() }
+        div { class: "unit-lens{lit}", "aria-hidden": "true",
+              style: style.unwrap_or_else(|| format!("{DOWN} {CLEAR}")) }
     }
 }
 
@@ -643,12 +652,15 @@ pub(crate) fn LensLabel(
         Some(format!("clip-path: path('{d}');"))
     };
     let (cut, kept) = (path(top, true), path(0.0, false));
+    // Whole again by name, as [`DOWN`] is: left out, the hole would stay in the
+    // label, and the chosen one's word be gone.
+    let whole = || "clip-path: none;".to_string();
     let scale = 1.0 + grow * drawn.map_or(0.0, |d| d.lift);
     rsx! {
-        span { class, style: cut.unwrap_or_default(), {children} }
+        span { class, style: cut.unwrap_or_else(whole), {children} }
         // Always there, and empty at rest: Blitz does not lay out an
         // absolutely positioned element that a later frame inserts.
-        span { class: "unit-lens-copy", "aria-hidden": "true", style: kept.clone().unwrap_or_default(),
+        span { class: "unit-lens-copy", "aria-hidden": "true", style: kept.clone().unwrap_or_else(whole),
             if kept.is_some() {
                 span { class, style: "transform: scale({scale:.4})", {copy} }
             }
@@ -786,6 +798,11 @@ impl Choosing {
 
     pub fn dragging(&self) -> bool {
         *self.dragging.read()
+    }
+
+    /// A finger's move: a drag under way keeps the page from scrolling.
+    pub fn touched(&self, e: &TouchEvent) {
+        hold_page(*self.dragging.peek(), e);
     }
 
     /// Where choice `i` is in the row, as last measured.
@@ -930,6 +947,16 @@ impl Choosing {
             self.lens.lower();
         }
         true
+    }
+}
+
+/// Keep the page still under a finger that is `dragging` a control. The
+/// control's `touch-action` lets the page scroll up and down until a drag
+/// begins, and iOS Safari goes on letting it for the whole of the touch,
+/// unless its moves are cancelled from the first of the drag.
+pub(crate) fn hold_page(dragging: bool, e: &TouchEvent) {
+    if dragging {
+        e.prevent_default();
     }
 }
 

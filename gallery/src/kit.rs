@@ -624,7 +624,8 @@ const SUN: &str = "M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 2v2M12 20v2M4.9 4.9l1.4 
 
 const CSS: &str = r#"
 html, body { margin: 0; }
-.kit { position: fixed; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; background: var(--unit-bg); font-size: 17px; }
+.kit { position: fixed; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; background: var(--unit-bg); font-size: 17px;
+       -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .kit-list, .kit-page { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; background: var(--unit-bg); }
 .kit-wide .kit-list { right: auto; width: 320px; border-right: 1px solid var(--unit-separator); }
 .kit-wide .kit-page { left: 321px; }

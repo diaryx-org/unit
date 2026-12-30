@@ -670,7 +670,9 @@ fn MenuLevel(
                         "height: {}px; overflow: hidden; overscroll-behavior: contain",
                         l.view()
                     ),
-                    None => "overflow: hidden; overscroll-behavior: contain".to_string(),
+                    None => {
+                        "height: auto; overflow: hidden; overscroll-behavior: contain".to_string()
+                    }
                 },
                 -l.scroll,
                 l.view(),
@@ -814,7 +816,11 @@ fn MenuLevel(
 /// ([`Level::round`]), or a drop, round at its ends.
 fn pour(level: &Level) -> String {
     let Some((mut x, mut y, mut w, mut h)) = level.source else {
-        return String::new();
+        // By name: a browser keeps what a new style leaves out (dioxus-web),
+        // and would pour this level out of the last one's control.
+        return "; --unit-pour-x: 0px; --unit-pour-y: 0px; --unit-pour-sx: 1; --unit-pour-sy: 1; \
+                --unit-pour-rx: 0px; --unit-pour-ry: 0px"
+            .to_string();
     };
     let pill = w.min(h) / 2.0;
     let round = level.round.unwrap_or(pill).min(pill).max(0.5);

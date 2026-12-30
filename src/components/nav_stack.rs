@@ -509,9 +509,11 @@ fn Shown(sliding: Sliding, part: Part, front: ReadSignal<bool>, children: Elemen
         }
         Part::Rest | Part::Kept => 0.0,
     };
+    // By name: a browser keeps what a new style leaves out (dioxus-web).
+    let still = "transform: none".to_string();
     let (class, style) = match part {
-        Part::Rest => ("", String::new()),
-        Part::Kept => (" kept", String::new()),
+        Part::Rest => ("", still),
+        Part::Kept => (" kept", still),
         Part::Over => (
             " over",
             format!("transform: translateX({:.3}%)", off * 100.0),

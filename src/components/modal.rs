@@ -146,7 +146,7 @@ pub fn Modal(
     // end off the home indicator, which the keyboard covers while it is up.
     let place_style = if sheet {
         format!(
-            "display: {display}; padding-top: {}px; padding-bottom: {keyboard}px",
+            "display: {display}; padding: {}px 0px {keyboard}px 0px",
             safe.top + 16.0
         )
     } else {
@@ -165,7 +165,7 @@ pub fn Modal(
     });
     let panel_style = if sheet {
         format!(
-            "{tall}; padding-left: {}px; padding-right: {}px; transform: translateY({dy}px)",
+            "{tall}; width: 100%; padding-left: {}px; padding-right: {}px; transform: translateY({dy}px)",
             safe.left + 16.0,
             safe.right + 16.0
         )

@@ -611,6 +611,8 @@ pub fn PhotoViewer(
             d.scale(stage.1)
         )
     });
+    // By name: a browser keeps what a new style leaves out (dioxus-web).
+    let still = "; transform: none";
     // Where a pointer is on the stage.
     let local = move |e: &PointerEvent| {
         let c = e.client_coordinates();
@@ -891,7 +893,7 @@ pub fn PhotoViewer(
                 if staged {
                     for (i, x, (fx, fy, fw, fh)) in slots {
                         div { key: "{i}", class: "unit-viewer-page",
-                              style: "left: {x}px; width: {stage.0}px{lifted.as_deref().filter(|_| i == index).unwrap_or_default()}",
+                              style: "left: {x}px; width: {stage.0}px{lifted.as_deref().filter(|_| i == index).unwrap_or(still)}",
                               "aria-hidden": (i != index).then_some("true"),
                             div { class: match (i == index, flown.is_some() && photos[i].size.is_some()) {
                                       (true, true) => "unit-viewer-photo current unit-flying",

@@ -292,7 +292,7 @@ fn going_in_slides_the_new_place_over_the_old_one() {
     host.rest(&mut doc);
     assert_eq!(at(&doc, 5.0).as_deref(), Some("leaf1"));
     assert_eq!(count(&doc, ".unit-nav-place"), 1);
-    assert_eq!(count(&doc, ".unit-nav-place[style*=\"transform\"]"), 0);
+    assert_eq!(count(&doc, ".unit-nav-place[style*=\"translate\"]"), 0);
 }
 
 #[test]

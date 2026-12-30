@@ -11,7 +11,7 @@
 use dioxus::html::{Key, NamedKey};
 use dioxus::prelude::*;
 
-use crate::lens::{Lens, LensFace, LensGlass, Sizes, use_lens};
+use crate::lens::{Lens, LensFace, LensGlass, Sizes, hold_page, use_lens};
 use crate::unit::{Kind, use_focus, use_unit};
 
 /// The most stops a track is divided into.
@@ -245,6 +245,7 @@ pub fn Slider(
                 }
                 follow(at.x);
             },
+            ontouchmove: move |e: TouchEvent| hold_page(*dragging.peek(), &e),
             onfocus: move |_| focus.dom_focus(),
             onblur: move |_| focus.dom_blur(),
             div { class: "unit-slider-rail", "aria-hidden": "true",

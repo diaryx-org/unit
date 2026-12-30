@@ -3088,12 +3088,19 @@ fn dragging_a_photo_down_closes_the_viewer_and_a_short_drag_puts_it_back() {
         std::thread::sleep(std::time::Duration::from_millis(20));
         settle(&mut doc);
         let current = parent_of(&doc, first(&doc, ".unit-viewer-photo.current"));
-        if !attr(&doc, current, "style").unwrap().contains("transform") {
+        if !attr(&doc, current, "style")
+            .unwrap()
+            .contains("transform: translate")
+        {
             break;
         }
     }
     let current = parent_of(&doc, first(&doc, ".unit-viewer-photo.current"));
-    assert!(!attr(&doc, current, "style").unwrap().contains("transform"));
+    assert!(
+        !attr(&doc, current, "style")
+            .unwrap()
+            .contains("transform: translate")
+    );
     assert!(near(photo_frame(&doc), FITS), "{:?}", photo_frame(&doc));
     assert_eq!(viewer_count(&doc), "1 of 6", "and no other photo");
     // Held part way down: smaller, the black fading.
@@ -4935,7 +4942,11 @@ fn a_sliders_and_a_tab_bars_lens_follow_the_finger() {
                 .filter_map(|id| inner.get_node(id)?.element_data())
                 .find(|e| e.attr(blitz_dom::local_name!("class")) == Some(class));
             let style = found.unwrap().attr(blitz_dom::local_name!("style"));
-            style.is_some_and(|s| s.contains("clip-path"))
+            let style = style.expect("a label says how it is cut");
+            // Whole, it says so: dioxus-web keeps what a new style leaves
+            // out, and a hole left in the label is a word gone.
+            assert!(style.contains("clip-path: path") || style.contains("clip-path: none"));
+            style.contains("clip-path: path")
         });
         let text = doc.inner.borrow().get_node(item).unwrap().text_content();
         (styles, text)
