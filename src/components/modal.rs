@@ -16,6 +16,9 @@
 //! grabber or its title bar to close, as a phone's is: the pointer's moves
 //! are followed wherever they go on the page, since the scrim under the
 //! sheet covers it all.
+//!
+//! Its grabber and title bar stay at its top while what is under them
+//! scrolls (`.unit-modal-scroll`), so Done and Cancel are always in reach.
 
 use std::rc::Rc;
 
@@ -139,8 +142,8 @@ pub fn Modal(
     };
     let tall = format!("max-height: {}%", max_height * 100.0);
     // The place keeps the panel off the status bar, and a sheet on the
-    // keyboard's top edge; a sheet's own padding keeps its content off the
-    // home indicator, which the keyboard covers while it is up.
+    // keyboard's top edge; the padding under what a sheet scrolls keeps its
+    // end off the home indicator, which the keyboard covers while it is up.
     let place_style = if sheet {
         format!(
             "display: {display}; padding-top: {}px; padding-bottom: {keyboard}px",
@@ -156,11 +159,13 @@ pub fn Modal(
         )
     };
     let dy = drag().map_or(0.0, |(_, dy)| dy);
-    let panel_style = if sheet {
+    let scroll_style = sheet.then(|| {
         let bottom = if keyboard > 0.0 { 0.0 } else { safe.bottom };
+        format!("padding-bottom: {}px", bottom + 16.0)
+    });
+    let panel_style = if sheet {
         format!(
-            "{tall}; padding-bottom: {}px; padding-left: {}px; padding-right: {}px; transform: translateY({dy}px)",
-            bottom + 16.0,
+            "{tall}; padding-left: {}px; padding-right: {}px; transform: translateY({dy}px)",
             safe.left + 16.0,
             safe.right + 16.0
         )
@@ -255,9 +260,11 @@ pub fn Modal(
                         } }
                     }
                 }
-                div { class: "unit-modal-body", {children} }
-                if let Some(a) = actions {
-                    div { class: "unit-dialog-buttons", {a} }
+                div { class: "unit-modal-scroll", style: scroll_style,
+                    div { class: "unit-modal-body", {children} }
+                    if let Some(a) = actions {
+                        div { class: "unit-dialog-buttons", {a} }
+                    }
                 }
             }
         }

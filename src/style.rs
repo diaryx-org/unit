@@ -107,7 +107,7 @@ pub const CSS: &str = r#"
 /* A finger on a scrim scrolls nothing under it. */
 .unit-backdrop, .unit-modal-place, .unit-menu { touch-action: none; }
 /* A modal's content scrolls itself, and not on into the page when it ends. */
-.unit-modal { overscroll-behavior: contain; touch-action: pan-x pan-y; }
+.unit-modal-scroll { overscroll-behavior: contain; touch-action: pan-x pan-y; }
 .unit-dialog { width: 380px; max-width: 100%; padding: 16px 18px 14px; white-space: normal;
                background: var(--unit-float); color: var(--unit-text);
                border: var(--unit-float-edge) solid var(--unit-float-line); border-radius: var(--unit-radius-float);
@@ -641,14 +641,19 @@ pub const CSS: &str = r#"
                     flex-direction: column; align-items: center; justify-content: center;
                     padding: 16px; background: var(--unit-scrim); }
 .unit-modal-place.unit-sheet-place { justify-content: flex-end; padding: 0; }
-.unit-modal { max-width: 100%; max-height: 100%; overflow: auto; padding: 14px 16px;
+.unit-modal { display: flex; flex-direction: column;
+              max-width: 100%; max-height: 100%; overflow: hidden; padding: 14px 16px 0;
               background: var(--unit-float); color: var(--unit-text);
               border: var(--unit-float-edge) solid var(--unit-float-line); border-radius: var(--unit-radius-float);
               box-shadow: var(--unit-float-shadow);
               -webkit-backdrop-filter: var(--unit-float-filter); backdrop-filter: var(--unit-float-filter);
              --blitz-glass: var(--unit-float-lens); }
-.unit-modal.unit-sheet { width: 100%; border-bottom-left-radius: 0; border-bottom-right-radius: 0;
-                         padding-bottom: 28px; }
+.unit-modal.unit-sheet { width: 100%; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+/* What scrolls, under a title bar that stays: out to the panel's edges, so
+   that nothing drawn just outside its content (a focus ring) is cut off. */
+.unit-modal-scroll { flex: 0 1 auto; min-height: 0; overflow: auto;
+                     margin: -4px -16px 0; padding: 4px 16px 14px; }
+.unit-modal-head, .unit-sheet-grabber { flex: none; }
 .unit-modal-head { display: flex; align-items: center; justify-content: space-between;
                    gap: 8px; margin-bottom: 8px; }
 .unit-modal-head .unit-dialog-title { margin: 0; }

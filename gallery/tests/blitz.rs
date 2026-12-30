@@ -1205,6 +1205,41 @@ fn a_sheet_keeps_off_the_home_indicator_and_sits_on_the_keyboard() {
     assert_eq!(y + h, 844.0 - 336.0, "the sheet sits on the keyboard");
 }
 
+/// A sheet taller than the window lets it be scrolls what is under its title
+/// bar, to its end, and Done stays where it was.
+#[test]
+fn a_sheets_title_bar_stays_while_its_content_scrolls() {
+    let mut doc = page(390, 110);
+    let open = find(&doc, "button", "Sheet…");
+    click(&mut doc, open);
+    let panel = sheet_panel(&doc);
+    let done = find(&doc, ".unit-sheet button", "Done");
+    let one = |doc: &DioxusDocument, selector: &str| {
+        let inner = doc.inner.borrow();
+        inner.query_selector(selector).unwrap().unwrap()
+    };
+    let scroller = one(&doc, ".unit-sheet .unit-modal-scroll");
+    let body = one(&doc, ".unit-sheet .unit-modal-body");
+    let (head_was, body_was) = (rect(&doc, done), rect(&doc, body));
+    {
+        let mut inner = doc.inner.borrow_mut();
+        inner.scroll_node_by(scroller, 0.0, -10_000.0);
+        inner.scroll_node_by(panel, 0.0, -10_000.0);
+    }
+    settle(&mut doc);
+    let offset = |node| doc.inner.borrow().get_node(node).unwrap().scroll_offset().y;
+    assert!(offset(scroller) > 0.0, "the content scrolls");
+    assert_eq!(offset(panel), 0.0, "the panel does not");
+    assert_eq!(rect(&doc, done), head_was, "Done stays");
+    let (_, y, _, h) = rect(&doc, body);
+    assert_eq!(h, body_was.3, "the content keeps its height");
+    // Its end, scrolled to, is in the panel.
+    assert_eq!(y, body_was.1 - offset(scroller), "the content moved");
+    let end = y + h;
+    let (_, py, _, ph) = rect(&doc, panel);
+    assert!(end <= py + ph, "the end at {end}, in {py} + {ph}");
+}
+
 #[test]
 fn a_toast_sits_above_the_keyboard() {
     let mut doc = page(390, 844);
