@@ -408,25 +408,41 @@ impl Drawn {
 
     /// Its glass, clearer and stronger the further it has lifted: one of the
     /// materials Blitz draws, whose bend, bevel and light go with its height
-    /// and its lift, and only the large one parting colours; and the shadows
-    /// a browser draws in place of that.
+    /// and its lift, and only the large one parting colours; and what a
+    /// browser draws in place of that, which Blitz's material does not.
     fn glass(&self) -> String {
         let up = self.lift;
         let material = match self.kind {
             Kind::Knob => "slider",
             Kind::Choice => "control",
         };
+        // A browser's: a bead with a little of its own light in it, lit at
+        // the top left and opposite, in a dark hairline that shows it on
+        // white, over colours a little stronger than the page's.
         format!(
             "--blitz-glass: {material} var(--unit-glass-scheme) {up:.3}; opacity: {:.3}; \
-             box-shadow: inset 0 {:.2}px {:.2}px rgba(0, 0, 0, {:.3}), \
-             0 2px 8px rgba(0, 0, 0, {:.3});",
+             background: linear-gradient(160deg, rgba(255, 255, 255, {:.3}), \
+             rgba(255, 255, 255, {:.3}) 55%, rgba(255, 255, 255, {:.3})); \
+             -webkit-backdrop-filter: saturate({sat:.3}); backdrop-filter: saturate({sat:.3}); \
+             box-shadow: inset 1.5px 1.5px 1.5px -0.5px rgba(255, 255, 255, {:.3}), \
+             inset -1.5px -1.5px 1.5px -0.5px rgba(255, 255, 255, {:.3}), \
+             inset 0 0 6px rgba(255, 255, 255, {:.3}), \
+             inset 0 -3px 6px -2px rgba(0, 0, 0, {:.3}), \
+             0 0 0 0.75px rgba(0, 0, 0, {:.3}), \
+             0 3px 8px rgba(0, 0, 0, {:.3});",
             // In over the first quarter of the lift, under a face still
             // nearly solid.
             (up * 4.0).min(1.0),
-            5.0 * up,
-            4.0 * up,
+            0.34 * up,
             0.06 * up,
+            0.2 * up,
+            0.95 * up,
+            0.8 * up,
+            0.5 * up,
             0.12 * up,
+            0.3 * up,
+            0.16 * up,
+            sat = 1.0 + 0.3 * up,
         )
     }
 }

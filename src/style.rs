@@ -32,7 +32,7 @@ pub const CSS: &str = r#"
 .unit-menu { position: absolute; padding: 5px 0; font-size: 13px;
              background: var(--unit-float); color: var(--unit-text);
              border: var(--unit-float-edge) solid var(--unit-float-line); border-radius: var(--unit-radius-float);
-             box-shadow: var(--unit-float-shadow);
+             box-shadow: var(--unit-float-rim), var(--unit-float-shadow);
              -webkit-backdrop-filter: var(--unit-float-filter); backdrop-filter: var(--unit-float-filter);
              --blitz-glass: var(--unit-float-lens); }
 .unit-item { display: flex; height: 24px; line-height: 24px; margin: 0 var(--unit-menu-inset); padding: 0 8px 0 0;
@@ -111,7 +111,7 @@ pub const CSS: &str = r#"
 .unit-dialog { width: 380px; max-width: 100%; padding: 16px 18px 14px; white-space: normal;
                background: var(--unit-float); color: var(--unit-text);
                border: var(--unit-float-edge) solid var(--unit-float-line); border-radius: var(--unit-radius-float);
-               box-shadow: var(--unit-float-shadow);
+               box-shadow: var(--unit-float-rim), var(--unit-float-shadow);
                -webkit-backdrop-filter: var(--unit-float-filter); backdrop-filter: var(--unit-float-filter);
              --blitz-glass: var(--unit-float-lens); }
 .unit-dialog-title { font-family: var(--unit-heading-font); font-weight: var(--unit-heading-weight); margin-bottom: 6px; }
@@ -160,7 +160,7 @@ pub const CSS: &str = r#"
 .unit-actions-group { display: flex; flex-direction: column; overflow: hidden;
                       background: var(--unit-float); border-radius: var(--unit-radius-float);
                       border: var(--unit-float-edge) solid var(--unit-float-line);
-                      box-shadow: var(--unit-float-shadow);
+                      box-shadow: var(--unit-float-rim), var(--unit-float-shadow);
                       -webkit-backdrop-filter: var(--unit-float-filter); backdrop-filter: var(--unit-float-filter);
              --blitz-glass: var(--unit-float-lens); }
 .unit-actions-head { padding: 12px 16px; text-align: center; color: var(--unit-dim);
@@ -176,7 +176,7 @@ pub const CSS: &str = r#"
 .unit-action:hover, .unit-actions-cancel:hover { background: var(--unit-control-hover); }
 .unit-actions-cancel { font-weight: 700; background: var(--unit-float);
                        border: var(--unit-float-edge) solid var(--unit-float-line); border-radius: var(--unit-radius-float);
-                       box-shadow: var(--unit-float-shadow);
+                       box-shadow: var(--unit-float-rim), var(--unit-float-shadow);
                        -webkit-backdrop-filter: var(--unit-float-filter); backdrop-filter: var(--unit-float-filter);
              --blitz-glass: var(--unit-float-lens); }
 .unit-action.hot, .unit-actions-cancel.hot { background: var(--unit-accent); color: var(--unit-accent-text); }
@@ -195,7 +195,7 @@ pub const CSS: &str = r#"
               max-width: 90%; white-space: normal;
               background: var(--unit-float); color: var(--unit-text);
               border: var(--unit-float-edge) solid var(--unit-float-line); border-radius: var(--unit-radius-float);
-              box-shadow: var(--unit-float-shadow);
+              box-shadow: var(--unit-float-rim), var(--unit-float-shadow);
               -webkit-backdrop-filter: var(--unit-float-filter); backdrop-filter: var(--unit-float-filter);
              --blitz-glass: var(--unit-float-lens); }
 .unit-toast-message { flex: 1; }
@@ -509,7 +509,7 @@ pub const CSS: &str = r#"
 .unit-navbar { background: var(--unit-bar); border-bottom: var(--unit-bar-edge) solid var(--unit-separator);
                padding-top: calc(var(--unit-safe-top) * var(--unit-bar-fills));
                margin: var(--unit-bar-inset);
-               margin-top: calc(var(--unit-bar-inset) + var(--unit-safe-top) * (1 - var(--unit-bar-fills))); border-radius: var(--unit-bar-radius); box-shadow: var(--unit-bar-shadow);
+               margin-top: calc(var(--unit-bar-inset) + var(--unit-safe-top) * (1 - var(--unit-bar-fills))); border-radius: var(--unit-bar-radius); box-shadow: var(--unit-bar-rim), var(--unit-bar-shadow);
                -webkit-backdrop-filter: var(--unit-bar-filter); backdrop-filter: var(--unit-bar-filter);
                --blitz-glass: var(--unit-bar-lens); }
 .unit-navbar-row { display: flex; align-items: center; min-height: 44px; }
@@ -541,7 +541,7 @@ pub const CSS: &str = r#"
                margin-bottom: calc(var(--unit-bar-inset) + var(--unit-safe-bottom) * (1 - var(--unit-bar-fills))); }
 .unit-tabbar-pane { position: absolute; left: 0; top: 0; right: 0; bottom: 0;
                     background: var(--unit-bar); border-top: var(--unit-bar-edge) solid var(--unit-separator);
-                    border-radius: var(--unit-bar-radius); box-shadow: var(--unit-bar-shadow);
+                    border-radius: var(--unit-bar-radius); box-shadow: var(--unit-bar-rim), var(--unit-bar-shadow);
                     -webkit-backdrop-filter: var(--unit-bar-filter); backdrop-filter: var(--unit-bar-filter);
                     --blitz-glass: var(--unit-bar-lens); }
 .unit-tabbar-tabs { display: flex; position: relative; flex: 1; min-width: 0; touch-action: none; }
@@ -588,7 +588,7 @@ pub const CSS: &str = r#"
 /* Under a pointer, and in a theme with no glass, a bar is part of the
    window: opaque, edge to edge, and ruled off. */
 .unit-frame-flat { --unit-bar: var(--unit-bg); --unit-bar-inset: 0px; --unit-bar-fills: 1; --unit-bar-edge: 1px;
-                   --unit-bar-radius: 0px; --unit-bar-shadow: none; --unit-bar-filter: none; --unit-bar-lens: none; }
+                   --unit-bar-radius: 0px; --unit-bar-shadow: none; --unit-bar-rim: 0 0 transparent; --unit-bar-filter: none; --unit-bar-lens: none; }
 /* A phone held sideways: a dock no wider than it is upright. */
 .unit-frame-sideways .unit-frame-dock { display: flex; justify-content: center; }
 .unit-frame-sideways .unit-frame-dock > * { flex: 0 1 480px; }
@@ -603,7 +603,7 @@ pub const CSS: &str = r#"
              margin: var(--unit-bar-inset); margin-bottom: calc(var(--unit-bar-inset) + var(--unit-safe-bottom)); }
 .unit-dock-items { flex: 1; min-width: 0; height: 54px; box-sizing: border-box; display: flex; align-items: center;
                    padding: 0 6px; background: var(--unit-bar); border-radius: var(--unit-bar-radius);
-                   box-shadow: var(--unit-bar-shadow);
+                   box-shadow: var(--unit-bar-rim), var(--unit-bar-shadow);
                    -webkit-backdrop-filter: var(--unit-bar-filter); backdrop-filter: var(--unit-bar-filter);
                    --blitz-glass: var(--unit-bar-lens); }
 .unit-dock-item { flex: 1 1 0; min-width: 0; height: 54px; display: flex; align-items: center; justify-content: center;
@@ -620,7 +620,7 @@ pub const CSS: &str = r#"
                 padding-top: calc(var(--unit-safe-top) * var(--unit-bar-fills));
                 margin: var(--unit-bar-inset);
                 margin-top: calc(var(--unit-bar-inset) + var(--unit-safe-top) * (1 - var(--unit-bar-fills)));
-                border-radius: var(--unit-bar-radius); box-shadow: var(--unit-bar-shadow); white-space: nowrap;
+                border-radius: var(--unit-bar-radius); box-shadow: var(--unit-bar-rim), var(--unit-bar-shadow); white-space: nowrap;
                 -webkit-backdrop-filter: var(--unit-bar-filter); backdrop-filter: var(--unit-bar-filter);
                 --blitz-glass: var(--unit-bar-lens); }
 /* Along the foot the safe area is under what it stands on. */
@@ -645,7 +645,7 @@ pub const CSS: &str = r#"
               max-width: 100%; max-height: 100%; overflow: hidden; padding: 14px 16px 0;
               background: var(--unit-float); color: var(--unit-text);
               border: var(--unit-float-edge) solid var(--unit-float-line); border-radius: var(--unit-radius-float);
-              box-shadow: var(--unit-float-shadow);
+              box-shadow: var(--unit-float-rim), var(--unit-float-shadow);
               -webkit-backdrop-filter: var(--unit-float-filter); backdrop-filter: var(--unit-float-filter);
              --blitz-glass: var(--unit-float-lens); }
 .unit-modal.unit-sheet { width: 100%; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
@@ -673,12 +673,16 @@ pub const CSS: &str = r#"
              padding: 14px 16px; background: var(--unit-surface);
              border: var(--unit-surface-edge) solid var(--unit-separator); border-radius: var(--unit-radius-large);
              box-shadow: var(--unit-surface-shadow); }
+/* A rim (--unit-glass-rim, and a float's and a bar's) is the light on glass
+   as a browser draws it, in shadows; Blitz's material lights its own and
+   draws none of the element's. Beside a shadow that is `none` the list is not
+   one CSS takes, and nothing is drawn: a bar ruled off has no rim either. */
 /* A pane of glass: the page under it frosted by the backdrop filter, and bent
    at the rim where the renderer draws that (Blitz, by --blitz-glass, which a
    browser ignores). */
 .unit-glass { background: var(--unit-glass);
-              border: var(--unit-float-edge) solid var(--unit-glass-edge); border-radius: var(--unit-radius-large);
-              box-shadow: var(--unit-float-shadow);
+              border: var(--unit-float-edge) solid var(--unit-glass-line); border-radius: var(--unit-radius-large);
+              box-shadow: var(--unit-glass-rim), var(--unit-float-shadow);
               -webkit-backdrop-filter: var(--unit-glass-filter); backdrop-filter: var(--unit-glass-filter);
               --blitz-glass: var(--unit-glass-lens); }
 .unit-glass-pill { border-radius: var(--unit-pill); }
@@ -875,11 +879,11 @@ pub const CSS: &str = r#"
    menus pour is a group of glass (as .unit-glass-group): the level, and
    while it pours the shape of the control it opened out of, are one body,
    joined by a neck where they near. The body lights its own rim; a browser,
-   which draws no body, has the level's edge as a shadow inside it. */
+   which draws no body, has the level's rim as shadows inside it. */
 .unit-menu-body { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; }
 .unit-menu-body.unit-pours { --blitz-glass-group: var(--unit-glass-meld); }
 .unit-menu.unit-pours { border-color: transparent;
-                        box-shadow: var(--unit-float-shadow), inset 0 0 0 var(--unit-float-edge) var(--unit-float-line); }
+                        box-shadow: var(--unit-float-rim), var(--unit-float-shadow); }
 /* The control's shape: glass with no tint, on the control itself, there
    while the level leaves it and drawn away into its middle once it has; and
    back, for the level to return to. */

@@ -68,7 +68,8 @@ pub struct Palette {
     /// it, frosted enough to read what is on it. A theme with no glass
     /// gives its surface.
     pub glass: &'static str,
-    /// The line round a pane of glass, where a theme edges what floats.
+    /// The line round a pane of glass: a hairline in the light on its rim,
+    /// or the rule round it in a theme with no glass.
     pub glass_edge: &'static str,
     /// A pane of glass under a finger or the pointer's button: lit.
     pub glass_lit: &'static str,
@@ -648,7 +649,7 @@ impl Shape {
         menu_inset: 5.0,
         focus_ring: 2.0,
         heading_weight: 700,
-        glass_filter: "blur(16px) contrast(0.75) brightness(1.15) saturate(1.6)",
+        glass_filter: "blur(16px) contrast(0.75) brightness(1.15) saturate(2)",
         glass_lens: "regular var(--unit-glass-scheme)",
         glass_meld: "8px",
         float: "var(--unit-surface)",
@@ -679,7 +680,7 @@ impl Shape {
         menu_inset: 6.0,
         focus_ring: 3.0,
         heading_weight: 600,
-        glass_filter: "blur(16px) contrast(0.75) brightness(1.15) saturate(1.7)",
+        glass_filter: "blur(16px) contrast(0.75) brightness(1.15) saturate(2.1)",
         glass_lens: "regular var(--unit-glass-scheme)",
         glass_meld: "10px",
         float: "var(--unit-surface)",
@@ -733,8 +734,8 @@ impl Shape {
     pub const fn glassy(self) -> Shape {
         Shape {
             float: "var(--unit-glass-thick)",
-            float_line: "var(--unit-glass-edge)",
-            float_filter: "blur(16px) saturate(1.5)",
+            float_line: "var(--unit-glass-line)",
+            float_filter: "blur(16px) saturate(2)",
             float_lens: "var(--unit-glass-lens)",
             bar: "var(--unit-glass)",
             bar_filter: "var(--unit-glass-filter)",
@@ -753,13 +754,16 @@ impl Shape {
         self.float_filter != "none" && self.glass_filter != "none"
     }
 
-    fn entries(&self) -> [(&'static str, String); 31] {
+    fn entries(&self) -> [(&'static str, String); 35] {
         // Clear glass, for a pane over a picture: the theme's own, with the
         // least frost there is. A theme with no glass has none of either.
         let clear = |clear: &str, own: &str| {
             let glass = self.glass_filter != "none";
             if glass { clear } else { own }.to_string()
         };
+        // The light on glass's rim, which a browser draws; and a shadow that
+        // draws nothing, where there is no glass to light.
+        let rim = |glass: bool, rim: &str| if glass { rim } else { "0 0 transparent" }.to_string();
         let px = |v: f64| format!("{v}px");
         [
             ("edge", px(self.edge)),
@@ -790,13 +794,28 @@ impl Shape {
                 },
             ),
             ("glass-meld", self.glass_meld.to_string()),
+            // Glass has a rim in place of a ruled line, which keeps its
+            // place in the layout.
+            ("glass-line", clear("transparent", "var(--unit-glass-edge)")),
+            (
+                "glass-rim",
+                rim(self.glass_filter != "none", "var(--unit-glass-light)"),
+            ),
+            (
+                "float-rim",
+                rim(self.floats_glass(), "var(--unit-glass-light)"),
+            ),
+            (
+                "bar-rim",
+                rim(self.floats_glass(), "var(--unit-glass-light)"),
+            ),
             (
                 "glass-clear",
                 clear("rgba(255, 255, 255, 0.12)", "var(--unit-glass)"),
             ),
             (
                 "glass-clear-filter",
-                clear("blur(2px) saturate(1.1)", self.glass_filter),
+                clear("blur(2px) saturate(1.3)", self.glass_filter),
             ),
             (
                 "glass-clear-lens",
@@ -1231,6 +1250,23 @@ impl Theme {
             // The grey a button on glass is filled with: iOS's.
             let fill = if scheme == "dark" { 0.24 } else { 0.12 };
             let _ = writeln!(s, "  --unit-glass-fill: rgba(118, 118, 128, {fill});");
+            // The light on its rim where a browser draws it, as near as
+            // shadows come to Blitz's: from the top left, its reflection
+            // opposite, a sheen inside them, and a dark hairline round it
+            // all that shows glass on a page as pale as its light.
+            let (lit, back, sheen, line) = if scheme == "dark" {
+                (0.42, 0.26, 0.06, 0.4)
+            } else {
+                (0.95, 0.75, 0.3, 0.14)
+            };
+            let _ = writeln!(
+                s,
+                "  --unit-glass-light: inset 1px 1px 1px -0.5px rgba(255, 255, 255, {lit}), \
+                 inset -1px -1px 1px -0.5px rgba(255, 255, 255, {back}), \
+                 inset 0 0 0 0.5px var(--unit-glass-edge), \
+                 inset 0 0 10px rgba(255, 255, 255, {sheen}), \
+                 0 0 0 0.5px rgba(0, 0, 0, {line});"
+            );
         };
         let metrics = |s: &mut String, m: &Metrics| {
             for (name, value) in m.entries() {
@@ -1285,6 +1321,10 @@ impl Theme {
         s.push_str("  --unit-glass-clear: var(--unit-surface);\n");
         s.push_str("  --unit-glass-clear-filter: none;\n  --unit-glass-clear-lens: none;\n");
         s.push_str("  --unit-glass-meld: none;\n");
+        s.push_str("  --unit-glass-line: var(--unit-glass-edge);\n");
+        for rim in ["glass", "float", "bar"] {
+            let _ = writeln!(s, "  --unit-{rim}-rim: 0 0 transparent;");
+        }
         // And a bar runs edge to edge, ruled off.
         s.push_str("  --unit-bar-inset: 0px;\n  --unit-bar-edge: 1px;\n  --unit-bar-fills: 1;\n");
         s.push_str("  --unit-glass-thick: var(--unit-surface);\n");
